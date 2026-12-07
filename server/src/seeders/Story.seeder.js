@@ -81,17 +81,13 @@ const sampleStories = [
 const StorySeeder = async () => {
     try {
         let seededCount = 0;
+        let updatedCount = 0;
 
         for (const storyData of sampleStories) {
             // Kiểm tra truyện đã tồn tại
             const existingStory = await Story.findOne({
                 slug: storyData.slug
             });
-
-            if (existingStory) {
-                console.log(`Story already exists: ${storyData.title}`);
-                continue;
-            }
 
             // Tìm tác giả
             const writer = await Writer.findOne({
@@ -120,17 +116,20 @@ const StorySeeder = async () => {
             const { writerEmail, categorySlugs, ...storyInfo } = storyData;
 
             // Khởi tạo Story
-            const story = new Story({
+            const story = existingStory || new Story();
+            story.set({
                 ...storyInfo,
                 writerId: writer._id,
                 categoryIds: categoryIds
             });
 
+            const storyChanged = story.isModified();
             await story.save();
-            seededCount++;
+            if (!existingStory) seededCount++;
+            else if (storyChanged) updatedCount++;
         }
 
-        console.log(`Successfully seeded ${seededCount} stor(ies).`);
+        console.log(`Seeded ${seededCount} stor(ies), updated ${updatedCount} existing stor(ies).`);
     }
     catch (error) {
         console.error("Error seeding stories:", error);

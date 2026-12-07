@@ -2,6 +2,26 @@
 import mongoose from "mongoose";
 import { CHAPTER_STATUS } from "../constants/Chapter.constant.js";
 
+const aiFindingSchema = new mongoose.Schema({
+    field: { type: String, enum: ["title", "description", "content"], required: true },
+    text: { type: String, required: true },
+    start: { type: Number, required: true },
+    end: { type: Number, required: true },
+    category: { type: String, default: "Nghi vấn" },
+    reason: { type: String, default: "" }
+}, { _id: false });
+
+const aiModerationSchema = new mongoose.Schema({
+    status: {
+        type: String,
+        enum: ["not_scanned", "safe", "flagged", "unavailable"],
+        default: "not_scanned"
+    },
+    model: { type: String, default: null },
+    checkedAt: { type: Date, default: null },
+    findings: { type: [aiFindingSchema], default: [] }
+}, { _id: false });
+
 const chapterSchema = new mongoose.Schema({
     storyId: {
         type: mongoose.Schema.Types.ObjectId,
@@ -49,12 +69,19 @@ const chapterSchema = new mongoose.Schema({
     price: {
         type: Number,
         default: 0,
-        min: [0, "Giá chương không được âm"]
+        min: [0, "Giá chương không được âm"],
+        validate: {
+            validator(price) {
+                return this.isFree || (Number.isInteger(price) && price >= 100);
+            },
+            message: "Giá bán chương trả phí tối thiểu phải từ 100 Xu trở lên và là số nguyên."
+        }
     },
     reviewNote: {
         type: String,
         default: null
     },
+    aiModeration: { type: aiModerationSchema, default: () => ({}) },
     reviewedBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Admin",

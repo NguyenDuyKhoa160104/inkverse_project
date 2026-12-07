@@ -40,14 +40,43 @@ const sampleReaders = [
     }
 ];
 
+const legacyReaderFields = [
+    ["avatar_url", "avatarUrl"],
+    ["wallet_balance", "walletBalance"],
+    ["ban_reason", "banReason"],
+    ["ban_until", "banUntil"]
+];
+
+const migrateLegacyReaderFields = async () => {
+    for (const [legacyField, camelCaseField] of legacyReaderFields) {
+        await Reader.collection.updateMany(
+            { [legacyField]: { $exists: true }, [camelCaseField]: { $exists: false } },
+            { $rename: { [legacyField]: camelCaseField } }
+        );
+        await Reader.collection.updateMany(
+            { [legacyField]: { $exists: true }, [camelCaseField]: { $exists: true } },
+            { $unset: { [legacyField]: "" } }
+        );
+    }
+};
+
 const ReaderSeeder = async () => {
     try {
+        await migrateLegacyReaderFields();
+
         let seededCount = 0;
+        let updatedCount = 0;
 
         for (const readerData of sampleReaders) {
             const existingReader = await Reader.findOne({ email: readerData.email });
             if (existingReader) {
-                console.log(`Reader already exists with email: ${readerData.email}`);
+                const mutableReaderData = { ...readerData };
+                delete mutableReaderData.password;
+                existingReader.set(mutableReaderData);
+                if (existingReader.isModified()) {
+                    await existingReader.save();
+                    updatedCount++;
+                }
                 continue;
             }
 
@@ -56,7 +85,7 @@ const ReaderSeeder = async () => {
             seededCount++;
         }
 
-        console.log(`Successfully seeded ${seededCount} reader(s).`);
+        console.log(`Seeded ${seededCount} reader(s), updated ${updatedCount} existing reader(s).`);
     } catch (error) {
         console.error("Error seeding readers:", error);
         throw error;

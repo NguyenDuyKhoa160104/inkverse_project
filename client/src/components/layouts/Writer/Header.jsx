@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { getCurrentWriter, logoutWriter } from '../../../services/writer.service'
+import LogoutButton from '../../auth/LogoutButton'
 
 const WriterHeader = () => {
-  const navigate = useNavigate()
   const [writer, setWriter] = useState(() => getCurrentWriter())
 
   useEffect(() => {
@@ -15,11 +15,6 @@ const WriterHeader = () => {
       window.removeEventListener('storage', syncAuth)
     }
   }, [])
-
-  const handleLogout = () => {
-    logoutWriter()
-    navigate('/writer/login')
-  }
 
   return (
     <header className="h-16 bg-white border-b border-slate-200/80 px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
@@ -69,7 +64,7 @@ const WriterHeader = () => {
             <div className="h-6 w-px bg-slate-200 mx-0.5"></div>
 
             {/* Writer Profile */}
-            <div className="flex items-center gap-2.5">
+            <Link to="/writer/profile" className="flex items-center gap-2.5 rounded-xl p-1 hover:bg-slate-50">
               <div className="hidden sm:block text-right leading-tight">
                 <div className="text-xs font-bold text-slate-800">{writer.penName || 'Tác giả'}</div>
                 <div className="text-[11px] text-slate-400 truncate max-w-[140px]">{writer.email || 'Writer Studio'}</div>
@@ -85,15 +80,14 @@ const WriterHeader = () => {
                   {(writer.penName || 'W').charAt(0).toUpperCase()}
                 </div>
               )}
-            </div>
+            </Link>
 
-            <button
-              type="button"
-              onClick={handleLogout}
+            <LogoutButton
+              logout={logoutWriter}
               className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               Đăng xuất
-            </button>
+            </LogoutButton>
           </>
         ) : (
           <div className="flex items-center gap-2">

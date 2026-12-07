@@ -1,6 +1,9 @@
 import jwt from "jsonwebtoken";
 import Writer from "../models/Writer.js";
 import { WRITER_ISACTIVE } from "../constants/Writer.constant.js";
+import { getAccountLockMessage, reactivateExpiredAccountLock } from "../services/AccountLock.service.js";
+import { ACCOUNT_ROLE } from "../constants/AccountRole.constant.js";
+import { createAccountRoleSession } from "../services/AccountRole.service.js";
 
 export const WriterAuthorize = async (req, res, next) => {
     try {
@@ -24,6 +27,31 @@ export const WriterAuthorize = async (req, res, next) => {
         if (!writer) {
             return res.status(401).json({
                 message: "Tài khoản tác giả không tồn tại."
+            });
+        }
+
+        await reactivateExpiredAccountLock(writer, WRITER_ISACTIVE.ACTIVE);
+        if (writer.isActive !== WRITER_ISACTIVE.ACTIVE) {
+            return res.status(403).json({
+                code: "ACCOUNT_LOCKED",
+                message: getAccountLockMessage(writer)
+            });
+        }
+        const accountRole = writer.accountRole || ACCOUNT_ROLE.WRITER;
+        if (accountRole !== ACCOUNT_ROLE.WRITER) {
+            const session = await createAccountRoleSession(writer.email, accountRole);
+            if (session) {
+                return res.status(409).json({
+                    code: "ACCOUNT_ROLE_CHANGED",
+                    ...session,
+                    message: "Vai trò tài khoản đã được thay đổi. Đang chuyển đến giao diện phù hợp."
+                });
+            }
+        }
+        if (Number(decoded.sessionVersion || 0) !== Number(writer.sessionVersion || 0)) {
+            return res.status(401).json({
+                code: "SESSION_REVOKED",
+                message: "Phiên làm việc đã bị thu hồi. Vui lòng đăng nhập lại."
             });
         }
 
@@ -86,9 +114,11 @@ export const isWriterActive = async (req, res, next) => {
             });
         }
 
+        await reactivateExpiredAccountLock(writer, WRITER_ISACTIVE.ACTIVE);
         if (writer.isActive !== WRITER_ISACTIVE.ACTIVE) {
             return res.status(403).json({
-                message: "Tài khoản tác giả của bạn đã bị khóa hoặc ngừng hoạt động."
+                code: "ACCOUNT_LOCKED",
+                message: getAccountLockMessage(writer)
             });
         }
 

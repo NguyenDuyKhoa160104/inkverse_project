@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { getCurrentAdmin, logoutAdmin } from '../../../services/admin.service'
+import LogoutButton from '../../auth/LogoutButton'
 
 const AdminHeader = () => {
-  const navigate = useNavigate()
   const [admin, setAdmin] = useState(() => getCurrentAdmin())
 
   useEffect(() => {
@@ -15,11 +15,6 @@ const AdminHeader = () => {
       window.removeEventListener('storage', syncAuth)
     }
   }, [])
-
-  const handleLogout = () => {
-    logoutAdmin()
-    navigate('/admin/login')
-  }
 
   return (
     <header className="h-16 bg-white border-b border-slate-200/80 px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
@@ -53,6 +48,7 @@ const AdminHeader = () => {
 
         {admin ? (
           <>
+            <Link to="/admin/profile" className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-[#1976D2]">Hồ sơ</Link>
             {/* User Profile */}
             <div className="flex items-center gap-2.5">
               {admin.avatarUrl ? (
@@ -72,13 +68,12 @@ const AdminHeader = () => {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleLogout}
+            <LogoutButton
+              logout={logoutAdmin}
               className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               Đăng xuất
-            </button>
+            </LogoutButton>
           </>
         ) : (
           <Link

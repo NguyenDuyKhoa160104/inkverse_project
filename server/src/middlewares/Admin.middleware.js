@@ -1,6 +1,8 @@
 import jwt from "jsonwebtoken";
 import Admin from "../models/Admin.js";
 import { ADMIN_ROLE, ADMIN_ISACTIVE } from "../constants/Admin.constant.js";
+import { ACCOUNT_ROLE } from "../constants/AccountRole.constant.js";
+import { createAccountRoleSession } from "../services/AccountRole.service.js";
 
 export const AdminAuthorize = async (req, res, next) => {
     try {
@@ -33,6 +35,24 @@ export const AdminAuthorize = async (req, res, next) => {
         if (!admin) {
             return res.status(401).json({
                 message: "Tài khoản Admin không tồn tại."
+            });
+        }
+
+        const accountRole = admin.accountRole || ACCOUNT_ROLE.MANAGER;
+        if (accountRole !== ACCOUNT_ROLE.MANAGER) {
+            const session = await createAccountRoleSession(admin.email, accountRole);
+            if (session) {
+                return res.status(409).json({
+                    code: "ACCOUNT_ROLE_CHANGED",
+                    ...session,
+                    message: "Vai trò tài khoản đã được thay đổi. Đang chuyển đến giao diện phù hợp."
+                });
+            }
+        }
+        if (Number(decoded.sessionVersion || 0) !== Number(admin.sessionVersion || 0) || Number(decoded.role) !== Number(admin.role)) {
+            return res.status(401).json({
+                code: "SESSION_REVOKED",
+                message: "Phiên làm việc đã thay đổi. Vui lòng đăng nhập lại."
             });
         }
 

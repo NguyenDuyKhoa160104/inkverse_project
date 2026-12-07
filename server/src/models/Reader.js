@@ -1,12 +1,9 @@
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import { READER_ISACTIVE } from "../constants/Reader.constant.js";
+import { ACCOUNT_ROLE } from "../constants/AccountRole.constant.js";
 
 const readerResponseTransform = (_document, reader) => {
-    delete reader.avatar_url;
-    delete reader.wallet_balance;
-    delete reader.ban_reason;
-    delete reader.ban_until;
     delete reader.pendingTopupCredits;
     return reader;
 };
@@ -26,15 +23,17 @@ const readerSchema = new mongoose.Schema({
         required: [true, "Mật khẩu là bắt buộc"],
         minlength: [6, "Mật khẩu phải có ít nhất 6 ký tự"]  
     },
-    avatar_url: {
+    avatarUrl: {
         type: String,
-        default: null,
-        alias: "avatarUrl"
+        default: null
     },
-    wallet_balance: {
+    bio: {
+        type: String,
+        default: null
+    },
+    walletBalance: {
         type: Number,
-        default: 0,
-        alias: "walletBalance"
+        default: 0
     },
     pendingTopupCredits: {
         type: [String],
@@ -45,16 +44,29 @@ const readerSchema = new mongoose.Schema({
         enum: [READER_ISACTIVE.INACTIVE, READER_ISACTIVE.ACTIVE, READER_ISACTIVE.BANNED],
         default: READER_ISACTIVE.ACTIVE
     },
-    ban_reason: {
+    banReason: {
         type: String,
-        default: null,
-        alias: "banReason"
+        default: null
     },
-    ban_until: {
+    banUntil: {
         type: Date,
-        default: null,
-        alias: "banUntil"
-    }
+        default: null
+    },
+    sessionVersion: {
+        type: Number,
+        default: 0
+    },
+    accountRole: {
+        type: String,
+        enum: Object.values(ACCOUNT_ROLE),
+        default: ACCOUNT_ROLE.READER
+    },
+    roleNotice: {
+        type: String,
+        default: null
+    },
+    passwordResetOtpHash: { type: String, default: null },
+    passwordResetOtpExpiresAt: { type: Date, default: null }
 }, {
     timestamps: true,
     id: false,

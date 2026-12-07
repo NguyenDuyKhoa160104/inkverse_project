@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   FiBookOpen,
   FiBookmark,
@@ -14,6 +14,8 @@ import {
 import {
   getAllApprovedStories,
   getReaderCategories,
+  getReaderLibrary,
+  getCurrentReader,
   getSavedLibrary,
   loginReader,
   toggleSaveStoryToLibrary,
@@ -37,6 +39,7 @@ const formatViews = (count = 0) => {
 
 const ReaderHome = () => {
   const [stories, setStories] = useState([])
+  const navigate = useNavigate()
   const [apiCategories, setApiCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
@@ -95,6 +98,33 @@ const ReaderHome = () => {
       .catch(() => {})
     fetchApprovedStories()
   }, [])
+
+  useEffect(() => {
+    const syncSavedStories = () => setSavedIds(new Set(getSavedLibrary().map((story) => story._id)))
+    const loadSavedStories = () => {
+      if (getCurrentReader()) {
+        getReaderLibrary().then((library) => setSavedIds(new Set(library.map((story) => story._id)))).catch(() => {})
+      }
+    }
+    loadSavedStories()
+    window.addEventListener('library-change', syncSavedStories)
+    return () => window.removeEventListener('library-change', syncSavedStories)
+  }, [])
+
+  const handleToggleSave = async (story) => {
+    const wasSaved = savedIds.has(story._id)
+    if (wasSaved && !window.confirm(`Bạn có chắc muốn gỡ “${story.title}” khỏi Tủ sách yêu thích?`)) return
+    if (!getCurrentReader()) {
+      navigate('/login')
+      return
+    }
+    try {
+      await toggleSaveStoryToLibrary(story)
+      setSavedIds(new Set(getSavedLibrary().map((item) => item._id)))
+    } catch (requestError) {
+      alert(requestError.response?.data?.message || 'Vui lòng đăng nhập để sử dụng Tủ sách yêu thích.')
+    }
+  }
 
   const handleQuickLogin = async (e) => {
     e.preventDefault()
@@ -731,10 +761,7 @@ const ReaderHome = () => {
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => {
-                          toggleSaveStoryToLibrary(story)
-                          setSavedIds(new Set(getSavedLibrary().map((s) => s._id)))
-                        }}
+                        onClick={() => handleToggleSave(story)}
                         className={`inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                           savedIds.has(story._id)
                             ? 'bg-violet-50 border-violet-200 text-[#7C4DFF]'

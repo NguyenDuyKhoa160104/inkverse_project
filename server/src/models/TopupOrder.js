@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { TOPUP_ORDER_STATUS } from "../constants/Topup.constant.js";
+import { TOPUP_ORDER_STATUS, TOPUP_PAYMENT_METHOD, TOPUP_PAYMENT_PROVIDER } from "../constants/Topup.constant.js";
 
 const topupOrderSchema = new mongoose.Schema({
     readerId: {
@@ -24,11 +24,11 @@ const topupOrderSchema = new mongoose.Schema({
     },
     bankCode: {
         type: String,
-        required: true
+        default: null
     },
     bankAccountNumber: {
         type: String,
-        required: true
+        default: null
     },
     xuAmount: {
         type: Number,
@@ -45,6 +45,26 @@ const topupOrderSchema = new mongoose.Schema({
         type: String,
         unique: true,
         sparse: true
+    },
+    paymentMethod: {
+        type: String,
+        enum: Object.values(TOPUP_PAYMENT_METHOD),
+        default: TOPUP_PAYMENT_METHOD.SEPAY,
+        index: true
+    },
+    paymentProvider: {
+        type: String,
+        enum: Object.values(TOPUP_PAYMENT_PROVIDER),
+        default: TOPUP_PAYMENT_PROVIDER.SEPAY,
+        index: true
+    },
+    failedAt: {
+        type: Date,
+        default: null
+    },
+    failureReason: {
+        type: String,
+        default: null
     },
     paidAt: {
         type: Date,

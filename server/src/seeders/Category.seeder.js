@@ -59,6 +59,7 @@ const sampleCategories = [
 const CategorySeeder = async () => {
     try {
         let seededCount = 0;
+        let updatedCount = 0;
 
         for (const categoryData of sampleCategories) {
             const existingCategory = await Category.findOne({
@@ -69,7 +70,11 @@ const CategorySeeder = async () => {
             });
 
             if (existingCategory) {
-                console.log(`Category already exists: ${categoryData.name}`);
+                existingCategory.set(categoryData);
+                if (existingCategory.isModified()) {
+                    await existingCategory.save();
+                    updatedCount++;
+                }
                 continue;
             }
 
@@ -79,7 +84,7 @@ const CategorySeeder = async () => {
             seededCount++;
         }
 
-        console.log(`Successfully seeded ${seededCount} categor(ies).`);
+        console.log(`Seeded ${seededCount} categor(ies), updated ${updatedCount} existing categor(ies).`);
     }
     catch (error) {
         console.error("Error seeding categories:", error);

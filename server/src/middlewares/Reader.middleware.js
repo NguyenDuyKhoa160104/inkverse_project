@@ -1,6 +1,9 @@
 import jwt from "jsonwebtoken";
 import Reader from "../models/Reader.js";
 import { READER_ISACTIVE } from "../constants/Reader.constant.js";
+import { getAccountLockMessage, reactivateExpiredAccountLock } from "../services/AccountLock.service.js";
+import { ACCOUNT_ROLE } from "../constants/AccountRole.constant.js";
+import { createAccountRoleSession } from "../services/AccountRole.service.js";
 
 export const ReaderAuthorize = async (req, res, next) => {
     try {
@@ -27,6 +30,31 @@ export const ReaderAuthorize = async (req, res, next) => {
             });
         }
 
+        await reactivateExpiredAccountLock(reader, READER_ISACTIVE.ACTIVE);
+        if (reader.isActive !== READER_ISACTIVE.ACTIVE) {
+            return res.status(403).json({
+                code: "ACCOUNT_LOCKED",
+                message: getAccountLockMessage(reader)
+            });
+        }
+        const accountRole = reader.accountRole || ACCOUNT_ROLE.READER;
+        if (accountRole !== ACCOUNT_ROLE.READER) {
+            const session = await createAccountRoleSession(reader.email, accountRole);
+            if (session) {
+                return res.status(409).json({
+                    code: "ACCOUNT_ROLE_CHANGED",
+                    ...session,
+                    message: "Vai trò tài khoản đã được thay đổi. Đang chuyển đến giao diện phù hợp."
+                });
+            }
+        }
+        if (Number(decoded.sessionVersion || 0) !== Number(reader.sessionVersion || 0)) {
+            return res.status(401).json({
+                code: "SESSION_REVOKED",
+                message: "Phiên làm việc đã bị thu hồi. Vui lòng đăng nhập lại."
+            });
+        }
+
         req.reader = reader;
         req.user = decoded;
 
@@ -48,6 +76,15 @@ export const ReaderAuthorize = async (req, res, next) => {
             message: "Lỗi hệ thống khi xác thực quyền độc giả."
         });
     }
+};
+
+export const ReaderOptionalAuthorize = (req, res, next) => {
+    const hasBearerToken = req.headers.authorization && req.headers.authorization.startsWith("Bearer ");
+    const hasCookieToken = req.cookies && req.cookies.token;
+
+    return hasBearerToken || hasCookieToken
+        ? ReaderAuthorize(req, res, next)
+        : next();
 };
 
 export const isReaderActive = async (req, res, next) => {
@@ -86,16 +123,11 @@ export const isReaderActive = async (req, res, next) => {
             });
         }
 
+        await reactivateExpiredAccountLock(reader, READER_ISACTIVE.ACTIVE);
         if (reader.isActive !== READER_ISACTIVE.ACTIVE) {
-            let message = "Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động.";
-            if (reader.banReason) {
-                message += ` Lý do: ${reader.banReason}`;
-            }
-            if (reader.banUntil) {
-                message += ` đến ngày ${new Date(reader.banUntil).toLocaleDateString("vi-VN")}`;
-            }
             return res.status(403).json({
-                message
+                code: "ACCOUNT_LOCKED",
+                message: getAccountLockMessage(reader)
             });
         }
 

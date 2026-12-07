@@ -8,6 +8,10 @@ import ChapterPurchase from "../models/ChapterPurchase.js";
 import { XU_TO_VND } from "../constants/Topup.constant.js";
 import { STORY_STATUS } from "../constants/Story.constants.js";
 import { CHAPTER_STATUS } from "../constants/Chapter.constant.js";
+import { scanSubmittedContent } from "./AiModeration.service.js";
+import ReaderLibrary from "../models/ReaderLibrary.js";
+import { getCurrentWriterRevenuePercent } from "./RevenueShare.service.js";
+import { recordChapterView } from "./WriterAnalytics.service.js";
 
 const toSlug = (text = "") => {
     return text
@@ -330,6 +334,12 @@ export const createWriterStoryService = async (writerId, payload) => {
             coverImage: coverImage || null,
             categoryIds: validCategoryIds,
             status: initialStatus,
+        ...(submitForReview ? {
+            aiModeration: await scanSubmittedContent({
+                title: title.trim(),
+                description: description.trim()
+            })
+        } : {}),
             isCompleted: Boolean(isCompleted),
             accessType,
             price: accessType === "FREE" ? 0 : numericPrice
@@ -367,6 +377,9 @@ export const updateWriterStoryService = async (writerId, storyId, payload) => {
         }
         if (story.isLocked) {
             return { error: "Truyện đang bị Admin khóa; bạn chưa thể chỉnh sửa", statusCode: 403 };
+        }
+        if (story.status === STORY_STATUS.PENDING) {
+            return { error: "Truyện đang chờ duyệt nên chưa thể chỉnh sửa", statusCode: 403 };
         }
 
         const {
@@ -497,6 +510,10 @@ export const updateWriterStoryStatusService = async (writerId, storyId, targetSt
         story.status = nextStatus;
         if (nextStatus === STORY_STATUS.PENDING) {
             story.reviewNote = null;
+            story.aiModeration = await scanSubmittedContent({
+                title: story.title,
+                description: story.description
+            });
         }
         await story.save();
 
@@ -611,7 +628,7 @@ export const getReaderStoryDetailService = async (storyId, readerId = null) => {
     }
 };
 
-export const getReaderChapterContentService = async (storyId, chapterId, readerId = null) => {
+export const getReaderChapterContentService = async (storyId, chapterId, readerId = null, viewerKey = null) => {
     try {
         if (!mongoose.Types.ObjectId.isValid(storyId) || !mongoose.Types.ObjectId.isValid(chapterId)) {
             return { error: "ID truyện hoặc chương không hợp lệ", statusCode: 400 };
@@ -663,8 +680,8 @@ export const getReaderChapterContentService = async (storyId, chapterId, readerI
         let walletBalance = 0;
 
         if (readerId) {
-            const reader = await Reader.findById(readerId).select("wallet_balance").lean();
-            walletBalance = reader?.wallet_balance ?? 0;
+            const reader = await Reader.findById(readerId).select("walletBalance").lean();
+            walletBalance = reader?.walletBalance ?? 0;
 
             if (!isFreeChapter) {
                 isPurchased = Boolean(await ChapterPurchase.exists({ readerId, chapterId }));
@@ -691,7 +708,19 @@ export const getReaderChapterContentService = async (storyId, chapterId, readerI
             };
         }
 
-        await Story.updateOne({ _id: storyId }, { $inc: { viewCount: 1 } });
+        const safeViewerKey = readerId ? `reader:${readerId}` : viewerKey;
+        if (safeViewerKey) {
+            await recordChapterView({ readerId, storyId, chapterId, viewerKey: safeViewerKey });
+        }
+        if (readerId) {
+            const latestChapter = await Chapter.findOne({ storyId, status: CHAPTER_STATUS.APPROVED })
+                .sort({ publishedAt: -1, createdAt: -1 })
+                .select("_id")
+                .lean();
+            if (latestChapter?._id.toString() === chapterId.toString()) {
+                await ReaderLibrary.updateOne({ readerId, storyId }, { $set: { lastReadChapterId: chapterId } });
+            }
+        }
 
         return {
             story,
@@ -746,39 +775,36 @@ export const purchaseChapterService = async (readerId, storyId, chapterId) => {
 
         const alreadyPurchased = await ChapterPurchase.exists({ readerId, chapterId });
         if (alreadyPurchased) {
-            const reader = await Reader.findById(readerId).select("wallet_balance").lean();
+            const reader = await Reader.findById(readerId).select("walletBalance").lean();
             return {
                 message: "Bạn đã mở khóa chương này trước đó",
-                walletBalance: reader?.wallet_balance ?? 0
+                walletBalance: reader?.walletBalance ?? 0
             };
         }
 
         const price = chapter.price || 0;
         const updatedReader = await Reader.findOneAndUpdate(
-            { _id: readerId, wallet_balance: { $gte: price } },
-            { $inc: { wallet_balance: -price } },
+            { _id: readerId, walletBalance: { $gte: price } },
+            { $inc: { walletBalance: -price } },
             { new: true }
-        ).select("wallet_balance").lean();
+        ).select("walletBalance").lean();
 
         if (!updatedReader) {
-            const reader = await Reader.findById(readerId).select("wallet_balance").lean();
+            const reader = await Reader.findById(readerId).select("walletBalance").lean();
             return {
                 error: "Số dư Xu không đủ để mở khóa chương này. Vui lòng nạp thêm Xu.",
                 statusCode: 400,
-                walletBalance: reader?.wallet_balance ?? 0,
+                walletBalance: reader?.walletBalance ?? 0,
                 requiredPrice: price
             };
         }
 
-        const configuredWriterPercent = Number(process.env.WRITER_REVENUE_PERCENT ?? 80);
-        const writerPercent = Number.isInteger(configuredWriterPercent)
-            && configuredWriterPercent >= 0
-            && configuredWriterPercent <= 100
-            ? configuredWriterPercent
-            : 80;
+        const writerPercent = await getCurrentWriterRevenuePercent();
         const grossVnd = price * XU_TO_VND;
         const writerShareVnd = Math.floor(grossVnd * writerPercent / 100);
         const platformShareVnd = grossVnd - writerShareVnd;
+        const writerShareXu = writerShareVnd / XU_TO_VND;
+        const platformShareXu = price - writerShareXu;
 
         await ChapterPurchase.create({
             readerId,
@@ -787,6 +813,9 @@ export const purchaseChapterService = async (readerId, storyId, chapterId) => {
             price,
             writerShareVnd,
             platformShareVnd,
+            writerShareXu,
+            platformShareXu,
+            writerRevenueSharePercent: writerPercent,
             xuToVndRate: XU_TO_VND
         });
 
@@ -800,7 +829,7 @@ export const purchaseChapterService = async (readerId, storyId, chapterId) => {
 
         return {
             message: `Mở khóa Chương ${chapter.chapterNumber} thành công (-${price} Xu)`,
-            walletBalance: updatedReader.wallet_balance
+            walletBalance: updatedReader.walletBalance
         };
     } catch (error) {
         console.log("Error in purchaseChapterService:", error);

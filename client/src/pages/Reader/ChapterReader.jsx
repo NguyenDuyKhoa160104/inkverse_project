@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { FiArrowLeft, FiArrowRight, FiCheckCircle, FiList, FiLock, FiStar } from 'react-icons/fi'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { FiArrowLeft, FiArrowRight, FiCheckCircle, FiList, FiLock, FiMinus, FiSettings, FiStar, FiPlus } from 'react-icons/fi'
 import {
   createChapterReview,
   getChapterReviews,
@@ -10,14 +10,45 @@ import {
   updateCurrentReader,
 } from '../../services/reader.service'
 
+const READER_SETTINGS_KEY = 'readerDisplaySettings'
+const FONT_OPTIONS = [
+  { id: 'sans', label: 'Không chân', family: 'Inter, ui-sans-serif, system-ui, sans-serif' },
+  { id: 'serif', label: 'Có chân', family: 'Georgia, "Times New Roman", serif' },
+]
+const THEME_OPTIONS = [
+  { id: 'light', label: 'Nền sáng', background: '#ffffff', color: '#1e293b', border: '#e2e8f0' },
+  { id: 'sepia', label: 'Nền vàng dịu mắt (Sepia)', background: '#f4ecd8', color: '#5b4636', border: '#e4d7b8' },
+  { id: 'dark', label: 'Nền tối (Dark Mode)', background: '#1e293b', color: '#e2e8f0', border: '#334155' },
+]
+const DEFAULT_READER_SETTINGS = { font: 'sans', fontSize: 18, theme: 'light' }
+
+const readReaderSettings = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(READER_SETTINGS_KEY) || '{}')
+    const savedFontSize = Number(saved.fontSize)
+    return {
+      font: FONT_OPTIONS.some((option) => option.id === saved.font) ? saved.font : DEFAULT_READER_SETTINGS.font,
+      fontSize: saved.fontSize !== undefined && saved.fontSize !== null && saved.fontSize !== '' && Number.isFinite(savedFontSize)
+        ? Math.min(32, Math.max(14, savedFontSize))
+        : DEFAULT_READER_SETTINGS.fontSize,
+      theme: THEME_OPTIONS.some((option) => option.id === saved.theme) ? saved.theme : DEFAULT_READER_SETTINGS.theme,
+    }
+  } catch {
+    return DEFAULT_READER_SETTINGS
+  }
+}
+
 const ChapterReader = () => {
   const { storyId, chapterId } = useParams()
+  const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [fontSize, setFontSize] = useState(17)
+  const [readerSettings, setReaderSettings] = useState(readReaderSettings)
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [unlocking, setUnlocking] = useState(false)
   const [unlockError, setUnlockError] = useState('')
+  const [isUnlockDialogOpen, setIsUnlockDialogOpen] = useState(true)
 
   // Chapter Review state (1 review per chapter per reader)
   const [reviews, setReviews] = useState([])
@@ -27,6 +58,18 @@ const ChapterReader = () => {
   const [myRating, setMyRating] = useState(5)
   const [myComment, setMyComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(READER_SETTINGS_KEY, JSON.stringify(readerSettings))
+    } catch {
+      // Keep reading preferences available for this session if storage is unavailable.
+    }
+  }, [readerSettings])
+
+  const updateReaderSetting = (key, value) => {
+    setReaderSettings((current) => ({ ...current, [key]: value }))
+  }
 
   const loadChapterReviews = useCallback(async () => {
     try {
@@ -47,6 +90,7 @@ const ChapterReader = () => {
       try {
         const res = await getReaderChapterContent(storyId, chapterId)
         setData(res)
+        setIsUnlockDialogOpen(Boolean(res?.locked && getCurrentReader()))
         if (typeof res?.walletBalance === 'number' && getCurrentReader()) {
           updateCurrentReader({ walletBalance: res.walletBalance })
         }
@@ -104,6 +148,7 @@ const ChapterReader = () => {
   }
 
   const { story, chapter, locked, message, prevChapterId, nextChapterId } = data
+  const currentReader = getCurrentReader()
   const walletBalance = Number(data.walletBalance || 0)
   const chapterPrice = Number(chapter.price || 0)
   const canAffordChapter = walletBalance >= chapterPrice
@@ -163,6 +208,7 @@ const ChapterReader = () => {
 
       const refreshed = await getReaderChapterContent(storyId, chapterId)
       setData(refreshed)
+      setIsUnlockDialogOpen(false)
       if (!refreshed?.locked) await loadChapterReviews()
     } catch (err) {
       const response = err.response?.data
@@ -194,23 +240,101 @@ const ChapterReader = () => {
           </div>
 
           {!locked && (
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-1 text-xs">
-              <span className="px-2 text-slate-400 font-medium">Cỡ chữ:</span>
-              {[15, 17, 19, 21].map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  onClick={() => setFontSize(size)}
-                  className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
-                    fontSize === size ? 'bg-white text-[#1976D2] shadow-xs' : 'text-slate-600'
-                  }`}
-                >
-                  {size}
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen((open) => !open)}
+              aria-expanded={isSettingsOpen}
+              aria-controls="reader-display-settings"
+              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                isSettingsOpen
+                  ? 'border-blue-200 bg-blue-50 text-[#1976D2]'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <FiSettings className="h-4 w-4" />
+              Tùy chỉnh đọc
+            </button>
           )}
         </div>
+
+        {!locked && isSettingsOpen && (
+          <div id="reader-display-settings" className="grid gap-5 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-3">
+            <section aria-labelledby="reader-font-heading">
+              <h2 id="reader-font-heading" className="mb-2 text-xs font-bold text-slate-700">Kiểu font chữ</h2>
+              <div className="flex flex-wrap gap-2">
+                {FONT_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={readerSettings.font === option.id}
+                    onClick={() => updateReaderSetting('font', option.id)}
+                    style={{ fontFamily: option.family }}
+                    className={`rounded-lg border px-3 py-2 text-sm transition-colors ${
+                      readerSettings.font === option.id
+                        ? 'border-[#1976D2] bg-blue-50 text-[#1976D2]'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section aria-labelledby="reader-size-heading">
+              <h2 id="reader-size-heading" className="mb-2 text-xs font-bold text-slate-700">Kích thước chữ</h2>
+              <div className="inline-flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-1.5">
+                <button
+                  type="button"
+                  aria-label="Giảm cỡ chữ"
+                  disabled={readerSettings.fontSize <= 14}
+                  onClick={() => updateReaderSetting('fontSize', Math.max(14, readerSettings.fontSize - 1))}
+                  className="rounded-md p-1.5 text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <FiMinus className="h-4 w-4" />
+                </button>
+                <span aria-live="polite" className="min-w-12 text-center text-sm font-semibold text-slate-700">
+                  {readerSettings.fontSize} px
+                </span>
+                <button
+                  type="button"
+                  aria-label="Tăng cỡ chữ"
+                  disabled={readerSettings.fontSize >= 32}
+                  onClick={() => updateReaderSetting('fontSize', Math.min(32, readerSettings.fontSize + 1))}
+                  className="rounded-md p-1.5 text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <FiPlus className="h-4 w-4" />
+                </button>
+              </div>
+            </section>
+
+            <section aria-labelledby="reader-theme-heading" className="sm:col-span-2 lg:col-span-1">
+              <h2 id="reader-theme-heading" className="mb-2 text-xs font-bold text-slate-700">Chế độ màu nền</h2>
+              <div className="flex flex-wrap gap-2">
+                {THEME_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={readerSettings.theme === option.id}
+                    onClick={() => updateReaderSetting('theme', option.id)}
+                    className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors ${
+                      readerSettings.theme === option.id
+                        ? 'border-[#1976D2] bg-blue-50 text-[#1976D2]'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{ backgroundColor: option.background, borderColor: option.border }}
+                      className="h-4 w-4 rounded-full border"
+                    />
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
 
         {renderNavigation()}
       </div>
@@ -223,40 +347,51 @@ const ChapterReader = () => {
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
             <h2 className="text-lg font-bold text-slate-900">
-              Chương VIP • Cần mở khóa ({chapter.price} Xu)
+              {currentReader ? `Chương VIP • Cần mở khóa (${chapter.price} Xu)` : 'Đăng nhập để mở khóa chương'}
             </h2>
             <p className="text-xs text-slate-500 leading-relaxed">
-              {message || 'Đây là chương trả phí. Tính năng mua và mở khóa chương sẽ được cập nhật ở phiên bản tiếp theo.'}
+              {currentReader
+                ? (message || `Đây là chương trả phí, cần ${chapter.price} Xu để mở khóa.`)
+                : 'Vui lòng đăng nhập để mua và đọc chương trả phí này.'}
             </p>
           </div>
-          <div className="mx-auto max-w-sm rounded-xl border border-violet-100 bg-violet-50/70 px-4 py-3 text-left">
-            <div className="flex items-center justify-between gap-3 text-xs">
-              <span className="font-medium text-slate-600">Số dư ví</span>
-              <strong className="text-[#7C4DFF]">{walletBalance.toLocaleString('vi-VN')} Xu</strong>
+          {currentReader && (
+            <div className="mx-auto max-w-sm rounded-xl border border-violet-100 bg-violet-50/70 px-4 py-3 text-left">
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="font-medium text-slate-600">Số dư ví</span>
+                <strong className="text-[#7C4DFF]">{walletBalance.toLocaleString('vi-VN')} Xu</strong>
+              </div>
+              <div className="mt-1 flex items-center justify-between gap-3 text-xs">
+                <span className="font-medium text-slate-600">Giá mở khóa</span>
+                <strong className="text-slate-800">{chapterPrice.toLocaleString('vi-VN')} Xu</strong>
+              </div>
             </div>
-            <div className="mt-1 flex items-center justify-between gap-3 text-xs">
-              <span className="font-medium text-slate-600">Giá mở khóa</span>
-              <strong className="text-slate-800">{chapterPrice.toLocaleString('vi-VN')} Xu</strong>
-            </div>
-          </div>
-          {unlockError && <p className="mx-auto max-w-md text-xs text-rose-600">{unlockError}</p>}
+          )}
+          {!currentReader && (
+            <button
+              type="button"
+              onClick={() => {
+                sessionStorage.setItem('readerLockNotice', 'Vui lòng đăng nhập để mở khóa chương trả phí.')
+                navigate('/login')
+              }}
+              className="px-5 py-2.5 rounded-xl bg-[#1976D2] hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors"
+            >
+              Đăng nhập để tiếp tục
+            </button>
+          )}
+          {currentReader && unlockError && <p className="mx-auto max-w-md text-xs text-rose-600">{unlockError}</p>}
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            {canAffordChapter ? (
+            {currentReader && (
               <button
                 type="button"
-                onClick={handleUnlockChapter}
-                disabled={unlocking}
-                className="px-5 py-2.5 rounded-xl bg-[#7C4DFF] hover:bg-violet-700 text-white text-xs font-semibold shadow-xs transition-colors disabled:cursor-wait disabled:opacity-60"
+                onClick={() => {
+                  setUnlockError('')
+                  setIsUnlockDialogOpen(true)
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#7C4DFF] hover:bg-violet-700 text-white text-xs font-semibold shadow-xs transition-colors"
               >
-                {unlocking ? 'Đang mở khóa...' : `Mở khóa bằng ${chapterPrice.toLocaleString('vi-VN')} Xu`}
+                Mở khóa chương
               </button>
-            ) : (
-              <Link
-                to="/topup"
-                className="px-5 py-2.5 rounded-xl bg-[#1976D2] hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors"
-              >
-                Nạp Xu để tiếp tục
-              </Link>
             )}
             <Link
               to={`/stories/${storyId}`}
@@ -265,12 +400,89 @@ const ChapterReader = () => {
               Quay lại danh sách chương
             </Link>
           </div>
+          {currentReader && isUnlockDialogOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+              role="presentation"
+            >
+              <section
+                aria-labelledby="unlock-dialog-title"
+                aria-modal="true"
+                className="w-full max-w-md space-y-5 rounded-2xl bg-white p-6 text-left shadow-xl"
+                role="dialog"
+              >
+                <div className="space-y-1">
+                  <h2 id="unlock-dialog-title" className="text-lg font-bold text-slate-900">Xác nhận mở khóa chương</h2>
+                  <p className="text-sm text-slate-600">
+                    Mở khóa Chương {chapter.chapterNumber} với giá {chapterPrice.toLocaleString('vi-VN')} Xu?
+                  </p>
+                </div>
+                <div className="rounded-xl border border-violet-100 bg-violet-50/70 px-4 py-3 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-slate-600">Số dư ví</span>
+                    <strong className="text-[#7C4DFF]">{walletBalance.toLocaleString('vi-VN')} Xu</strong>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-3">
+                    <span className="text-slate-600">Giá mở khóa</span>
+                    <strong className="text-slate-800">{chapterPrice.toLocaleString('vi-VN')} Xu</strong>
+                  </div>
+                </div>
+                {!canAffordChapter ? (
+                  <div className="space-y-3">
+                    <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700" role="alert">
+                      Số dư không đủ
+                    </p>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsUnlockDialogOpen(false)}
+                        className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Hủy
+                      </button>
+                      <Link
+                        to="/topup"
+                        className="rounded-xl bg-[#1976D2] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+                      >
+                        Nạp thêm tiền
+                      </Link>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsUnlockDialogOpen(false)}
+                      className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleUnlockChapter}
+                      disabled={unlocking}
+                      className="rounded-xl bg-[#7C4DFF] px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:cursor-wait disabled:opacity-60"
+                    >
+                      {unlocking ? 'Đang mở khóa...' : 'Xác nhận mua'}
+                    </button>
+                  </div>
+                )}
+                {unlockError && <p className="text-sm text-rose-600" role="alert">{unlockError}</p>}
+              </section>
+            </div>
+          )}
         </div>
       ) : (
         <>
           <article
-            style={{ fontSize: `${fontSize}px` }}
-            className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-10 shadow-xs text-slate-800 leading-relaxed whitespace-pre-line"
+            style={{
+              fontSize: `${readerSettings.fontSize}px`,
+              fontFamily: FONT_OPTIONS.find((option) => option.id === readerSettings.font)?.family,
+              backgroundColor: THEME_OPTIONS.find((option) => option.id === readerSettings.theme)?.background,
+              color: THEME_OPTIONS.find((option) => option.id === readerSettings.theme)?.color,
+              borderColor: THEME_OPTIONS.find((option) => option.id === readerSettings.theme)?.border,
+            }}
+            className="rounded-2xl border p-6 shadow-xs leading-relaxed whitespace-pre-line transition-colors duration-200 sm:p-10"
           >
             {chapter.content}
           </article>

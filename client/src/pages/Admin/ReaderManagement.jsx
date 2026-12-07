@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getAdminReaders, updateAdminReaderStatus } from '../../services/admin.service'
+import { getAdminReaders, updateAdminReaderStatus, getCurrentAdmin } from '../../services/admin.service'
+import AccountLockDialog from '../../components/admin/AccountLockDialog'
+import AccountRoleDialog from '../../components/admin/AccountRoleDialog'
 
 const READER_STATUS = {
-  0: { label: 'Đã khóa', style: 'bg-rose-50 text-rose-600 border-rose-200' },
+  0: { label: 'Bị khóa', style: 'bg-rose-50 text-rose-600 border-rose-200' },
   1: { label: 'Đang hoạt động', style: 'bg-emerald-50 text-[#2E7D32] border-emerald-200' },
 }
 
@@ -13,6 +15,10 @@ const ReaderManagement = () => {
   const [statusFilter, setStatusFilter] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [busyId, setBusyId] = useState(null)
+  const [readerToLock, setReaderToLock] = useState(null)
+  const [readerForRole, setReaderForRole] = useState(null)
+  const currentAdmin = getCurrentAdmin()
+  const isSuperAdmin = currentAdmin?.role === 2 || currentAdmin?.role === '2'
 
   const fetchReaders = useCallback(async () => {
     setLoading(true)
@@ -36,23 +42,37 @@ const ReaderManagement = () => {
 
   const handleToggleLock = async (reader) => {
     const isCurrentlyActive = reader.isActive === 1
-    let banReason = null
-
     if (isCurrentlyActive) {
-      const reason = window.prompt(`Nhập lý do khóa tài khoản "${reader.fullName}":`, 'Vi phạm quy định cộng đồng')
-      if (reason === null) return
-      banReason = reason.trim() || 'Vi phạm quy định nền tảng'
+      setReaderToLock(reader)
+      return
     }
 
     setBusyId(reader._id)
     try {
       await updateAdminReaderStatus(reader._id, {
-        isActive: isCurrentlyActive ? 0 : 1,
-        banReason,
+        isActive: 1,
       })
       await fetchReaders()
     } catch (err) {
       alert(err.response?.data?.message || 'Không thể cập nhật trạng thái độc giả.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleConfirmLock = async ({ duration, banReason }) => {
+    if (!readerToLock) return
+    setBusyId(readerToLock._id)
+    try {
+      await updateAdminReaderStatus(readerToLock._id, {
+        isActive: 0,
+        duration,
+        banReason,
+      })
+      setReaderToLock(null)
+      await fetchReaders()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Không thể khóa tài khoản độc giả.')
     } finally {
       setBusyId(null)
     }
@@ -73,7 +93,7 @@ const ReaderManagement = () => {
           {[
             { value: '', label: 'Tất cả' },
             { value: '1', label: 'Đang hoạt động' },
-            { value: '0', label: 'Đã khóa' },
+            { value: '0', label: 'Bị khóa' },
           ].map((tab) => (
             <button
               key={tab.value}
@@ -121,7 +141,9 @@ const ReaderManagement = () => {
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
                 {readers.map((reader) => {
-                  const st = READER_STATUS[reader.isActive] || READER_STATUS[0]
+                  const st = reader.isActive !== 1 && reader.banReason && !reader.banUntil
+                    ? { label: 'Bị khóa vĩnh viễn', style: 'bg-rose-50 text-rose-600 border-rose-200' }
+                    : READER_STATUS[reader.isActive] || READER_STATUS[0]
                   const isBusy = busyId === reader._id
                   return (
                     <tr key={reader._id} className="hover:bg-slate-50/60">
@@ -145,6 +167,11 @@ const ReaderManagement = () => {
                                 Lý do khóa: {reader.banReason}
                               </div>
                             )}
+                            {reader.banUntil && (
+                              <div className="text-[11px] text-slate-400">
+                                Mở khóa: {new Date(reader.banUntil).toLocaleString('vi-VN')}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -158,6 +185,15 @@ const ReaderManagement = () => {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => setReaderForRole({ ...reader, name: reader.fullName, role: reader.accountRole || 'reader' })}
+                            className="mr-1.5 rounded-lg bg-blue-50 px-2.5 py-1.5 font-semibold text-[#1976D2] hover:bg-blue-100"
+                          >
+                            Phân quyền
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={isBusy}
@@ -179,6 +215,22 @@ const ReaderManagement = () => {
           </div>
         )}
       </div>
+
+      {readerToLock && (
+        <AccountLockDialog
+          accountName={readerToLock.fullName}
+          isSubmitting={busyId === readerToLock._id}
+          onCancel={() => setReaderToLock(null)}
+          onConfirm={handleConfirmLock}
+        />
+      )}
+      {readerForRole && (
+        <AccountRoleDialog
+          account={readerForRole}
+          onClose={() => setReaderForRole(null)}
+          onUpdated={fetchReaders}
+        />
+      )}
     </div>
   )
 }

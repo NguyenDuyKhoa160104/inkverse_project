@@ -5,6 +5,8 @@ import * as StroryController from "../controllers/Story.controller.js";
 import * as InteractionController from "../controllers/Interaction.controller.js";
 import * as WalletController from "../controllers/Wallet.controller.js";
 import * as ReaderMiddleware from "../middlewares/Reader.middleware.js";
+import * as AccountProfileController from "../controllers/AccountProfile.controller.js";
+import { uploadAvatarFile } from "../middlewares/AvatarUpload.middleware.js";
 
 const readerRouter = Router();
 
@@ -12,7 +14,12 @@ const readerRouter = Router();
 readerRouter.post('/login',
     AuthController.readerLogin
 );
+readerRouter.get('/session', ReaderMiddleware.ReaderAuthorize, (req, res) =>
+    res.status(200).json({ authenticated: true, reader: req.reader })
+);
 readerRouter.post('/register', AuthController.readerRegister);
+readerRouter.post('/password/forgot/:accountType', AuthController.requestPasswordReset);
+readerRouter.post('/password/reset/:accountType', AuthController.resetPassword);
 readerRouter.get('/profile',
     ReaderMiddleware.ReaderAuthorize,
     ReaderMiddleware.isReaderActive,
@@ -23,13 +30,50 @@ readerRouter.get('/profile/:readerId',
     ReaderMiddleware.isReaderActive,
     ReaderController.getProfile
 );
+readerRouter.patch('/profile', ReaderMiddleware.ReaderAuthorize, ReaderMiddleware.isReaderActive, AccountProfileController.updateReaderProfile);
+readerRouter.post('/profile/avatar', ReaderMiddleware.ReaderAuthorize, ReaderMiddleware.isReaderActive, uploadAvatarFile, AccountProfileController.uploadReaderAvatar);
+readerRouter.patch('/profile/password', ReaderMiddleware.ReaderAuthorize, ReaderMiddleware.isReaderActive, AccountProfileController.changeReaderPassword);
+readerRouter.get('/library',
+    ReaderMiddleware.ReaderAuthorize,
+    ReaderMiddleware.isReaderActive,
+    ReaderController.getLibrary
+);
+readerRouter.post('/library/:storyId',
+    ReaderMiddleware.ReaderAuthorize,
+    ReaderMiddleware.isReaderActive,
+    ReaderController.saveLibraryStory
+);
+readerRouter.delete('/library/:storyId',
+    ReaderMiddleware.ReaderAuthorize,
+    ReaderMiddleware.isReaderActive,
+    ReaderController.removeLibraryStory
+);
 
 // SePay webhooks use the API key configured in the SePay dashboard.
 readerRouter.post('/topups/sepay-webhook', WalletController.receiveSepayWebhook);
+readerRouter.get('/topups/sepay-webhook', (req, res) => {
+    res.set('Allow', 'POST');
+    return res.status(405).json({ message: 'SePay webhook chỉ nhận POST kèm API Key.' });
+});
 readerRouter.post('/topups',
     ReaderMiddleware.ReaderAuthorize,
     ReaderMiddleware.isReaderActive,
     WalletController.createTopupOrder
+);
+readerRouter.get('/transactions',
+    ReaderMiddleware.ReaderAuthorize,
+    ReaderMiddleware.isReaderActive,
+    WalletController.getReaderTransactions
+);
+readerRouter.get('/topups',
+    ReaderMiddleware.ReaderAuthorize,
+    ReaderMiddleware.isReaderActive,
+    WalletController.getTopupHistory
+);
+readerRouter.patch('/topups/:orderCode/cancel',
+    ReaderMiddleware.ReaderAuthorize,
+    ReaderMiddleware.isReaderActive,
+    WalletController.cancelTopupOrder
 );
 readerRouter.get('/topups/:orderCode',
     ReaderMiddleware.ReaderAuthorize,
@@ -44,15 +88,15 @@ readerRouter.get('/categories',
 
 // Stories & Chapters
 readerRouter.get('/all-aprroved-stories',
-    ReaderMiddleware.ReaderAuthorize,
+    ReaderMiddleware.ReaderOptionalAuthorize,
     StroryController.getAllAprrovedStories
 );
 readerRouter.get('/stories/:storyId',
-    ReaderMiddleware.ReaderAuthorize,
+    ReaderMiddleware.ReaderOptionalAuthorize,
     StroryController.getReaderStoryDetail
 );
 readerRouter.get('/stories/:storyId/chapters/:chapterId',
-    ReaderMiddleware.ReaderAuthorize,
+    ReaderMiddleware.ReaderOptionalAuthorize,
     StroryController.getReaderChapterContent
 );
 readerRouter.post('/stories/:storyId/chapters/:chapterId/purchase',

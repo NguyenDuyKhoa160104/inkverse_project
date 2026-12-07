@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import { getCurrentAdmin } from '../../../services/admin.service'
 
 const menuGroups = [
   {
@@ -77,20 +78,37 @@ const menuGroups = [
           </svg>
         ),
       },
-      {
-        label: 'Tỷ lệ Chia sẻ',
-        to: '/admin/revenue-share',
-        icon: (
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-          </svg>
-        ),
-      },
     ],
   },
 ]
 
 const AdminSidebar = () => {
+  const admin = getCurrentAdmin()
+  const visibleMenuGroups = admin?.role === 2 || admin?.role === '2'
+    ? [...menuGroups, {
+        title: 'Quản trị hệ thống',
+        items: [
+          {
+            label: 'Phân quyền tài khoản',
+            to: '/admin/accounts',
+            icon: (
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2m12-13a4 4 0 11-8 0 4 4 0 018 0zm3 5h4m-2-2v4" />
+              </svg>
+            ),
+          },
+          {
+            label: 'Tỷ lệ chia doanh thu',
+            to: '/admin/revenue-share',
+            icon: (
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+              </svg>
+            ),
+          },
+        ],
+      }]
+    : menuGroups
   return (
     <aside className="w-64 shrink-0 bg-white border-r border-slate-200/80 flex flex-col justify-between sticky top-0 h-screen">
       <div>
@@ -109,7 +127,7 @@ const AdminSidebar = () => {
 
         {/* Navigation Groups */}
         <nav className="p-4 space-y-6 overflow-y-auto">
-          {menuGroups.map((group) => (
+          {visibleMenuGroups.map((group) => (
             <div key={group.title}>
               <h3 className="px-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase mb-2">
                 {group.title}

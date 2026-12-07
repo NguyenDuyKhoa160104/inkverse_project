@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { FiBookOpen, FiDollarSign, FiLogOut, FiSearch } from 'react-icons/fi'
 import { getCurrentReader, getReaderProfile, logoutReader, updateCurrentReader } from '../../../services/reader.service'
+import LogoutButton from '../../auth/LogoutButton'
 
 const navItems = [
   { label: 'Trang chủ', to: '/', end: true },
@@ -44,11 +45,6 @@ const ReaderHeader = () => {
       active = false
     }
   }, [readerKey])
-
-  const handleLogout = () => {
-    logoutReader()
-    navigate('/')
-  }
 
   const handleQuickSearchSubmit = (e) => {
     e.preventDefault()
@@ -133,14 +129,15 @@ const ReaderHeader = () => {
                 </span>
               </div>
 
-              <button
-                type="button"
-                onClick={handleLogout}
+              <Link to="/profile" className="hidden sm:inline rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-[#1976D2]">Hồ sơ</Link>
+
+              <LogoutButton
+                logout={logoutReader}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 <FiLogOut className="w-3.5 h-3.5" />
                 <span>Đăng xuất</span>
-              </button>
+              </LogoutButton>
             </>
           ) : (
             <div className="flex items-center gap-2">

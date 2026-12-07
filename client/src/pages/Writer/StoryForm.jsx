@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   createWriterStory,
   getActiveCategories,
   getWriterStoryById,
   updateWriterStory,
+  uploadWriterStoryCover,
 } from '../../services/writer.service'
 
 const StoryForm = () => {
@@ -16,6 +17,9 @@ const StoryForm = () => {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [coverImage, setCoverImage] = useState('')
+  const [coverPreview, setCoverPreview] = useState('')
+  const [coverUploading, setCoverUploading] = useState(false)
+  const previewObjectUrlRef = useRef(null)
   const [selectedCategories, setSelectedCategories] = useState([])
   const [accessType, setAccessType] = useState('FREE')
   const [price, setPrice] = useState(0)
@@ -40,6 +44,7 @@ const StoryForm = () => {
             setTitle(s.title || '')
             setDescription(s.description || '')
             setCoverImage(s.coverImage || '')
+            setCoverPreview(s.coverImage || '')
             setSelectedCategories((s.categories || []).map((c) => c._id))
             setAccessType(s.accessType || 'FREE')
             setPrice(s.price || 0)
@@ -55,6 +60,55 @@ const StoryForm = () => {
 
     initData()
   }, [isEditMode, storyId])
+
+  useEffect(() => () => {
+    if (previewObjectUrlRef.current) URL.revokeObjectURL(previewObjectUrlRef.current)
+  }, [])
+
+  const clearLocalCoverPreview = () => {
+    if (previewObjectUrlRef.current) {
+      URL.revokeObjectURL(previewObjectUrlRef.current)
+      previewObjectUrlRef.current = null
+    }
+  }
+
+  const handleCoverFileChange = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
+    const validExtension = extension === '.jpg' || extension === '.png'
+    const validMimeType = !file.type || file.type === 'image/jpeg' || file.type === 'image/png'
+    if (!validExtension || !validMimeType) {
+      setError('Chỉ chọn ảnh bìa định dạng .jpg hoặc .png.')
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Dung lượng ảnh bìa không được vượt quá 2MB.')
+      return
+    }
+
+    setError('')
+    clearLocalCoverPreview()
+    const localPreview = URL.createObjectURL(file)
+    previewObjectUrlRef.current = localPreview
+    setCoverPreview(localPreview)
+    setCoverUploading(true)
+    try {
+      const response = await uploadWriterStoryCover(file)
+      if (!response?.coverImage) throw new Error('Máy chủ chưa trả về đường dẫn ảnh bìa.')
+      clearLocalCoverPreview()
+      setCoverImage(response.coverImage)
+      setCoverPreview(response.coverImage)
+    } catch (uploadError) {
+      clearLocalCoverPreview()
+      setCoverPreview(coverImage)
+      setError(uploadError.response?.data?.message || uploadError.message || 'Tải ảnh bìa lên thất bại.')
+    } finally {
+      setCoverUploading(false)
+    }
+  }
 
   const toggleCategory = (catId) => {
     setSelectedCategories((prev) =>
@@ -125,20 +179,44 @@ const StoryForm = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Cover Preview */}
           <div className="space-y-2.5">
-            <label className="block text-xs font-semibold text-slate-700">Ảnh bìa truyện (URL)</label>
+            <label className="block text-xs font-semibold text-slate-700">Ảnh bìa truyện</label>
             <div className="h-60 rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center">
-              {coverImage ? (
-                <img src={coverImage} alt="Preview" className="w-full h-full object-cover" />
+              {coverPreview || coverImage ? (
+                <img src={coverPreview || coverImage} alt="Xem trước ảnh bìa" className="w-full h-full object-cover" />
               ) : (
                 <span className="text-xs text-slate-400 px-4 text-center">
-                  Dán link ảnh bìa bên dưới để xem trước
+                  Chọn ảnh từ thiết bị hoặc dán liên kết để xem trước
                 </span>
               )}
             </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="story-cover-file"
+                className={`flex w-full cursor-pointer items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs font-semibold text-[#1976D2] transition-colors hover:bg-blue-100 ${coverUploading || submitting ? 'pointer-events-none opacity-60' : ''}`}
+              >
+                {coverUploading ? 'Đang tải ảnh lên...' : 'Chọn ảnh bìa từ thiết bị'}
+              </label>
+              <input
+                id="story-cover-file"
+                type="file"
+                accept=".jpg,.png,image/jpeg,image/png"
+                disabled={coverUploading || submitting}
+                onChange={handleCoverFileChange}
+                className="sr-only"
+              />
+              <p className="text-[11px] text-slate-400">Chỉ nhận .jpg hoặc .png, tối đa 2MB.</p>
+            </div>
+            <label htmlFor="story-cover-url" className="block text-[11px] font-medium text-slate-500">Hoặc dán liên kết ảnh bìa</label>
             <input
+              id="story-cover-url"
               type="url"
               value={coverImage}
-              onChange={(e) => setCoverImage(e.target.value)}
+              disabled={coverUploading || submitting}
+              onChange={(e) => {
+                clearLocalCoverPreview()
+                setCoverImage(e.target.value)
+                setCoverPreview(e.target.value)
+              }}
               placeholder="https://example.com/cover.jpg"
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#1976D2] text-xs"
             />
@@ -254,7 +332,7 @@ const StoryForm = () => {
           {isEditMode ? (
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || coverUploading}
               onClick={() => handleSave(false)}
               className="px-5 py-2.5 rounded-xl bg-[#1976D2] hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
             >
@@ -264,7 +342,7 @@ const StoryForm = () => {
             <>
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || coverUploading}
                 onClick={() => handleSave(false)}
                 className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
               >
@@ -272,7 +350,7 @@ const StoryForm = () => {
               </button>
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || coverUploading}
                 onClick={() => handleSave(true)}
                 className="px-5 py-2.5 rounded-xl bg-[#7C4DFF] hover:bg-violet-700 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
               >

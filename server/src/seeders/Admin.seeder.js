@@ -20,7 +20,13 @@ const AdminSeeder = async () => {
         // Check if admin already exists
         const existingAdmin = await Admin.findOne({ username });
         if (existingAdmin) {
-            console.log("Admin already exists");
+            existingAdmin.set({ email, phone, avatarUrl });
+            if (existingAdmin.isModified()) {
+                await existingAdmin.save();
+                console.log("Admin profile updated from seed configuration");
+            } else {
+                console.log("Admin already matches seed configuration");
+            }
             return;
         }
 

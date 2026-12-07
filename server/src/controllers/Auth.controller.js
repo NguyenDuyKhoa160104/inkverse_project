@@ -1,12 +1,26 @@
 import * as AuthService from '../services/Auth.service.js';
 
+export const requestPasswordReset = async (req, res) => {
+    const result = await AuthService.requestPasswordResetOtp(req.params.accountType, req.body?.email);
+    return res.status(result.error ? 400 : 200).json(result);
+};
+
+export const resetPassword = async (req, res) => {
+    const { email, otp, newPassword } = req.body || {};
+    const result = await AuthService.resetPasswordWithOtp(req.params.accountType, email, otp, newPassword);
+    return res.status(result.error ? 400 : 200).json(result);
+};
+
 export const adminLogin = async (req, res) => {
     try {
         const { username, password } = req.body;
         const result = await AuthService.loginAdminService(username, password);
         if (result.error) {
-            return res.status(401).json({
-                message: result.error
+            return res.status(result.statusCode || 401).json({
+                message: result.error,
+                ...(result.code ? { code: result.code } : {}),
+                ...(result.role ? { role: result.role } : {}),
+                ...(result.notification ? { notification: result.notification } : {})
             });
         }
         res.status(200).json({
@@ -26,8 +40,11 @@ export const readerLogin = async (req, res) => {
         const { email, password } = req.body;
         const result = await AuthService.loginReaderService(email, password);
         if (result.error) {
-            return res.status(401).json({
-                message: result.error
+            return res.status(result.statusCode || 401).json({
+                message: result.error,
+                ...(result.code ? { code: result.code } : {}),
+                ...(result.role ? { role: result.role } : {}),
+                ...(result.notification ? { notification: result.notification } : {})
             });
         }
         res.status(200).json({
@@ -46,8 +63,11 @@ export const writerLogin = async (req, res) => {
         const { email, password } = req.body;
         const result = await AuthService.loginWriterService(email, password);
         if (result.error) {
-            return res.status(401).json({
-                message: result.error
+            return res.status(result.statusCode || 401).json({
+                message: result.error,
+                ...(result.code ? { code: result.code } : {}),
+                ...(result.role ? { role: result.role } : {}),
+                ...(result.notification ? { notification: result.notification } : {})
             });
         }
         res.status(200).json({

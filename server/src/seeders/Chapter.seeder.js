@@ -124,6 +124,7 @@ const sampleChapters = [
 const ChapterSeeder = async () => {
     try {
         let seededCount = 0;
+        let updatedCount = 0;
 
         for (const chapterData of sampleChapters) {
             // Tìm truyện theo slug
@@ -142,27 +143,23 @@ const ChapterSeeder = async () => {
                 chapterNumber: chapterData.chapterNumber
             });
 
-            if (existingChapter) {
-                console.log(
-                    `Chapter already exists: ${story.title} - Chapter ${chapterData.chapterNumber}`
-                );
-                continue;
-            }
-
             // Loại bỏ trường dùng để tìm kiếm truyện
             const { storySlug, ...chapterInfo } = chapterData;
 
             // Khởi tạo Chapter
-            const chapter = new Chapter({
+            const chapter = existingChapter || new Chapter();
+            chapter.set({
                 ...chapterInfo,
                 storyId: story._id
             });
 
+            const chapterChanged = chapter.isModified();
             await chapter.save();
-            seededCount++;
+            if (!existingChapter) seededCount++;
+            else if (chapterChanged) updatedCount++;
         }
 
-        console.log(`Successfully seeded ${seededCount} chapter(s).`);
+        console.log(`Seeded ${seededCount} chapter(s), updated ${updatedCount} existing chapter(s).`);
     }
     catch (error) {
         console.error("Error seeding chapters:", error);

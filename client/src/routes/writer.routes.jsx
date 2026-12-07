@@ -6,6 +6,8 @@ import ChaptersManagement from '../pages/Writer/ChaptersManagement'
 import ChapterForm from '../pages/Writer/ChapterForm'
 import CommentsReviewsManagement from '../pages/Writer/CommentsReviewsManagement'
 import WriterAuth from '../pages/Auth/WriterAuth'
+import ProfileSettings from '../pages/Account/ProfileSettings'
+import WriterAnalytics from '../pages/Writer/WriterAnalytics'
 import { WriterGuestRoute, WriterProtectedRoute } from '../components/guards/RouteGuards'
 
 const WriterDashboard = () => (
@@ -14,13 +16,6 @@ const WriterDashboard = () => (
     <p className="text-sm text-slate-500 mt-1">Chọn "Quản lý truyện" ở thanh bên để bắt đầu sáng tác.</p>
   </div>
 )
-const WriterAnalytics = () => (
-  <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs">
-    <h2 className="text-xl font-bold text-slate-900">Thống kê &amp; Doanh thu</h2>
-    <p className="text-sm text-slate-500 mt-1">Báo cáo doanh thu Xu và lượt xem tác phẩm.</p>
-  </div>
-)
-
 const WriterRoutes = (
   <>
     <Route element={<WriterGuestRoute />}>
@@ -33,6 +28,7 @@ const WriterRoutes = (
         <Route index element={<Navigate to="/writer/stories" replace />} />
         <Route path="dashboard" element={<WriterDashboard />} />
         <Route path="analytics" element={<WriterAnalytics />} />
+        <Route path="profile" element={<ProfileSettings accountType="writer" />} />
         <Route path="stories" element={<StoriesManagement />} />
         <Route path="stories/new" element={<StoryForm />} />
         <Route path="stories/:storyId/edit" element={<StoryForm />} />

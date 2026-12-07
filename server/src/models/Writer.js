@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import { WRITER_ISACTIVE } from "../constants/Writer.constant.js";
+import { ACCOUNT_ROLE } from "../constants/AccountRole.constant.js";
 
 const writerSchema = new mongoose.Schema({
     penName: {
@@ -33,7 +34,30 @@ const writerSchema = new mongoose.Schema({
         type: Number,
         enum: [WRITER_ISACTIVE.INACTIVE, WRITER_ISACTIVE.ACTIVE, WRITER_ISACTIVE.BANNED],
         default: WRITER_ISACTIVE.ACTIVE
-    }
+    },
+    banReason: {
+        type: String,
+        default: null
+    },
+    banUntil: {
+        type: Date,
+        default: null
+    },
+    sessionVersion: {
+        type: Number,
+        default: 0
+    },
+    accountRole: {
+        type: String,
+        enum: Object.values(ACCOUNT_ROLE),
+        default: ACCOUNT_ROLE.WRITER
+    },
+    roleNotice: {
+        type: String,
+        default: null
+    },
+    passwordResetOtpHash: { type: String, default: null },
+    passwordResetOtpExpiresAt: { type: Date, default: null }
 }, {
     timestamps: true
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import ReviewNoteDialog from '../../components/writer/ReviewNoteDialog'
 import {
   deleteWriterStory,
   getWriterStories,
@@ -9,7 +10,7 @@ import {
 const STATUS_MAP = {
   0: { label: 'Bản nháp', style: 'bg-slate-100 text-slate-600 border-slate-200' },
   1: { label: 'Chờ duyệt', style: 'bg-amber-50 text-amber-700 border-amber-200' },
-  2: { label: 'Đã duyệt', style: 'bg-emerald-50 text-[#2E7D32] border-emerald-200' },
+  2: { label: 'Đã xuất bản', style: 'bg-emerald-50 text-[#2E7D32] border-emerald-200' },
   3: { label: 'Từ chối', style: 'bg-rose-50 text-rose-600 border-rose-200' },
   4: { label: 'Đã ẩn', style: 'bg-slate-200 text-slate-700 border-slate-300' },
 }
@@ -23,6 +24,7 @@ const StoriesManagement = () => {
   const [statusFilter, setStatusFilter] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [actionLoadingId, setActionLoadingId] = useState(null)
+  const [reviewNoteStory, setReviewNoteStory] = useState(null)
 
   const fetchStories = useCallback(async () => {
     setLoading(true)
@@ -123,7 +125,7 @@ const StoriesManagement = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: 'Tổng tác phẩm', value: stats.total, color: 'text-[#1976D2]' },
-          { label: 'Đã duyệt', value: stats.approved, color: 'text-[#2E7D32]' },
+          { label: 'Đã xuất bản', value: stats.approved, color: 'text-[#2E7D32]' },
           { label: 'Chờ duyệt', value: stats.pending, color: 'text-amber-600' },
           { label: 'Bản nháp', value: stats.draft, color: 'text-slate-600' },
         ].map((item) => (
@@ -141,7 +143,7 @@ const StoriesManagement = () => {
             { value: '', label: 'Tất cả' },
             { value: '0', label: 'Bản nháp' },
             { value: '1', label: 'Chờ duyệt' },
-            { value: '2', label: 'Đã duyệt' },
+            { value: '2', label: 'Đã xuất bản' },
             { value: '3', label: 'Từ chối' },
             { value: '4', label: 'Đã ẩn' },
           ].map((tab) => (
@@ -230,11 +232,6 @@ const StoriesManagement = () => {
                           <div className="min-w-0 max-w-xs">
                             <div className="font-bold text-slate-900 truncate">{story.title}</div>
                             <div className="text-[11px] text-slate-400 truncate">/{story.slug}</div>
-                            {story.reviewNote && (
-                              <div className="text-[11px] text-rose-600 mt-0.5 truncate">
-                                Lý do: {story.reviewNote}
-                              </div>
-                            )}
                           </div>
                         </div>
                       </td>
@@ -276,9 +273,20 @@ const StoriesManagement = () => {
                       </td>
 
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <span className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${statusInfo.style}`}>
-                          {statusInfo.label}
-                        </span>
+                        <div className="inline-flex items-center gap-2">
+                          <span className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${statusInfo.style}`}>
+                            {statusInfo.label}
+                          </span>
+                          {story.status === 3 && (
+                            <button
+                              type="button"
+                              onClick={() => setReviewNoteStory(story)}
+                              className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+                            >
+                              Xem lý do
+                            </button>
+                          )}
+                        </div>
                       </td>
 
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -333,8 +341,15 @@ const StoriesManagement = () => {
                             <span className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-semibold">Admin đã khóa</span>
                           )}
 
-                          {story.isLocked ? (
-                            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-400 font-semibold">Không thể sửa</span>
+                          {story.isLocked || story.status === 1 ? (
+                            <button
+                              type="button"
+                              disabled
+                              title={story.status === 1 ? 'Truyện đang chờ duyệt nên chưa thể chỉnh sửa.' : 'Truyện đang bị Admin khóa.'}
+                              className="cursor-not-allowed rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-400"
+                            >
+                              Sửa
+                            </button>
                           ) : (
                             <Link
                               to={`/writer/stories/${story._id}/edit`}
@@ -360,6 +375,14 @@ const StoriesManagement = () => {
           </div>
         )}
       </div>
+
+      {reviewNoteStory && (
+        <ReviewNoteDialog
+          title={`Lý do từ chối truyện: ${reviewNoteStory.title}`}
+          reason={reviewNoteStory.reviewNote}
+          onClose={() => setReviewNoteStory(null)}
+        />
+      )}
     </div>
   )
 }

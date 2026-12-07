@@ -5,6 +5,9 @@ import * as WriterMiddleware from "../middlewares/Writer.middleware.js";
 import * as StoryController from "../controllers/Story.controller.js";
 import * as ChapterController from "../controllers/Chapter.controller.js";
 import * as InteractionController from "../controllers/Interaction.controller.js";
+import { uploadStoryCoverFile } from "../middlewares/StoryCoverUpload.middleware.js";
+import * as AccountProfileController from "../controllers/AccountProfile.controller.js";
+import { uploadAvatarFile } from "../middlewares/AvatarUpload.middleware.js";
 
 const writerRouter = Router();
 
@@ -12,14 +15,24 @@ const writerRouter = Router();
 writerRouter.post('/login',
     AuthController.writerLogin
 );
+writerRouter.get('/session', WriterMiddleware.WriterAuthorize, (req, res) =>
+    res.status(200).json({ authenticated: true, writer: req.writer })
+);
 writerRouter.post('/register',
     AuthController.writerRegister
 );
+writerRouter.post('/password/forgot/:accountType', AuthController.requestPasswordReset);
+writerRouter.post('/password/reset/:accountType', AuthController.resetPassword);
 writerRouter.get('/profile/:writerId',
     WriterMiddleware.WriterAuthorize,
     WriterMiddleware.isWriterActive,
     WriterController.getProfile
 );
+writerRouter.get('/profile', WriterMiddleware.WriterAuthorize, WriterMiddleware.isWriterActive, WriterController.getProfile);
+writerRouter.get('/analytics', WriterMiddleware.WriterAuthorize, WriterMiddleware.isWriterActive, WriterController.getAnalytics);
+writerRouter.patch('/profile', WriterMiddleware.WriterAuthorize, WriterMiddleware.isWriterActive, AccountProfileController.updateWriterProfile);
+writerRouter.post('/profile/avatar', WriterMiddleware.WriterAuthorize, WriterMiddleware.isWriterActive, uploadAvatarFile, AccountProfileController.uploadWriterAvatar);
+writerRouter.patch('/profile/password', WriterMiddleware.WriterAuthorize, WriterMiddleware.isWriterActive, AccountProfileController.changeWriterPassword);
 
 // Categories for story form
 writerRouter.get('/categories',
@@ -29,6 +42,12 @@ writerRouter.get('/categories',
 );
 
 // Writer Stories CRUD
+writerRouter.post('/stories/cover',
+    WriterMiddleware.WriterAuthorize,
+    WriterMiddleware.isWriterActive,
+    uploadStoryCoverFile,
+    StoryController.uploadWriterStoryCover
+);
 writerRouter.get('/stories',
     WriterMiddleware.WriterAuthorize,
     WriterMiddleware.isWriterActive,

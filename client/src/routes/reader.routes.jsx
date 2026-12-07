@@ -7,8 +7,9 @@ import Explore from '../pages/Reader/Explore'
 import Rankings from '../pages/Reader/Rankings'
 import Library from '../pages/Reader/Library'
 import Topup from '../pages/Reader/Topup'
+import ProfileSettings from '../pages/Account/ProfileSettings'
 import ReaderAuth from '../pages/Auth/ReaderAuth'
-import { ReaderGuestRoute } from '../components/guards/RouteGuards'
+import { ReaderGuestRoute, ReaderProtectedRoute } from '../components/guards/RouteGuards'
 
 const ReaderRoutes = (
   <>
@@ -23,11 +24,14 @@ const ReaderRoutes = (
       <Route index element={<ReaderHome />} />
       <Route path="stories/:storyId" element={<StoryDetail />} />
       <Route path="stories/:storyId/chapters/:chapterId" element={<ChapterReader />} />
-      <Route path="explore" element={<Explore />} />
-      <Route path="rankings" element={<Rankings />} />
-      <Route path="library" element={<Library />} />
-      <Route path="search" element={<ReaderHome />} />
-      <Route path="topup" element={<Topup />} />
+      <Route element={<ReaderProtectedRoute />}>
+        <Route path="explore" element={<Explore />} />
+        <Route path="rankings" element={<Rankings />} />
+        <Route path="search" element={<ReaderHome />} />
+        <Route path="library" element={<Library />} />
+        <Route path="topup" element={<Topup />} />
+        <Route path="profile" element={<ProfileSettings accountType="reader" />} />
+      </Route>
     </Route>
 
     <Route path="/reader" element={<Navigate to="/" replace />} />

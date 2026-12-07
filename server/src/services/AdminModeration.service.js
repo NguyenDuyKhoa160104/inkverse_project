@@ -6,6 +6,19 @@ import { CHAPTER_STATUS } from "../constants/Chapter.constant.js";
 
 const STATUSES = [0, 1, 2, 3, 4];
 const escapeRegex = (value = "") => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const formatAiModeration = (result) => ({
+    status: result?.status || "not_scanned",
+    model: result?.model || null,
+    checkedAt: result?.checkedAt || null,
+    findings: Array.isArray(result?.findings) ? result.findings.map(finding => ({
+        field: finding.field,
+        text: finding.text,
+        start: finding.start,
+        end: finding.end,
+        category: finding.category,
+        reason: finding.reason
+    })) : []
+});
 
 const invalidId = (id, label) => mongoose.Types.ObjectId.isValid(id)
     ? null
@@ -32,6 +45,7 @@ const formatStory = (story, chapterCount = 0) => ({
     status: story.status,
     isLocked: story.isLocked === true,
     reviewNote: story.reviewNote ?? null,
+    aiModeration: formatAiModeration(story.aiModeration),
     reviewedBy: story.reviewedBy?._id || story.reviewedBy || null,
     reviewedByName: story.reviewedBy?.username || null,
     reviewedAt: story.reviewedAt ?? null,
@@ -62,6 +76,7 @@ const formatChapter = (chapter, includeContent = false) => ({
     isFree: chapter.isFree,
     price: chapter.price,
     reviewNote: chapter.reviewNote ?? null,
+    aiModeration: formatAiModeration(chapter.aiModeration),
     reviewedBy: chapter.reviewedBy?._id || chapter.reviewedBy || null,
     reviewedByName: chapter.reviewedBy?.username || null,
     reviewedAt: chapter.reviewedAt ?? null,
@@ -140,7 +155,7 @@ export const getAdminChaptersService = async (storyId, { status, search } = {}) 
         }
         if (search?.trim()) filter.title = { $regex: escapeRegex(search.trim()), $options: "i" };
         const chapters = await Chapter.find(filter)
-            .select("storyId chapterNumber title wordCount status isLocked isFree price reviewNote reviewedBy reviewedAt publishedAt createdAt updatedAt")
+            .select("storyId chapterNumber title wordCount status isLocked isFree price reviewNote aiModeration reviewedBy reviewedAt publishedAt createdAt updatedAt")
             .populate({
                 path: "storyId",
                 select: "title slug writerId",
@@ -198,7 +213,7 @@ export const reviewAdminStoryService = async (adminId, storyId, { decision, note
         story.reviewedAt = new Date();
         story.publishedAt = decision === "approve" ? new Date() : null;
         await story.save();
-        return { message: decision === "approve" ? "Đã duyệt truyện" : "Đã từ chối truyện" };
+        return { message: decision === "approve" ? "Đã xuất bản truyện" : "Đã từ chối truyện" };
     } catch (error) {
         console.error("Error in reviewAdminStoryService:", error);
         return { error: "Lỗi hệ thống", statusCode: 500 };
@@ -224,7 +239,7 @@ export const reviewAdminChapterService = async (adminId, storyId, chapterId, { d
         chapter.reviewedAt = new Date();
         chapter.publishedAt = decision === "approve" ? new Date() : null;
         await chapter.save();
-        return { message: decision === "approve" ? "Đã duyệt chương" : "Đã từ chối chương" };
+        return { message: decision === "approve" ? "Đã xuất bản chương" : "Đã từ chối chương" };
     } catch (error) {
         console.error("Error in reviewAdminChapterService:", error);
         return { error: "Lỗi hệ thống", statusCode: 500 };

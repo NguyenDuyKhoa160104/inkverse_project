@@ -25,9 +25,22 @@ const chapterPurchaseSchema = new mongoose.Schema({
         type: Number,
         min: 0
     },
+    writerShareXu: {
+        type: Number,
+        min: 0
+    },
     platformShareVnd: {
         type: Number,
         min: 0
+    },
+    platformShareXu: {
+        type: Number,
+        min: 0
+    },
+    writerRevenueSharePercent: {
+        type: Number,
+        min: 0,
+        max: 100
     },
     xuToVndRate: {
         type: Number,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   FiArrowLeft,
   FiBookOpen,
@@ -16,15 +16,17 @@ import {
   createStoryComment,
   deleteReaderComment,
   getCurrentReader,
+  getReaderLibrary,
   getReaderStoryDetail,
   getStoryComments,
   getStoryReviews,
-  isStorySaved,
-  toggleSaveStoryToLibrary,
+  removeStoryFromLibrary,
+  saveStoryToLibrary,
 } from '../../services/reader.service'
 
 const StoryDetail = () => {
   const { storyId } = useParams()
+  const navigate = useNavigate()
   const currentReader = getCurrentReader()
 
   const [story, setStory] = useState(null)
@@ -41,6 +43,7 @@ const StoryDetail = () => {
   const [comments, setComments] = useState([])
   const [commentText, setCommentText] = useState('')
   const [commentSubmitting, setCommentSubmitting] = useState(false)
+  const [commentError, setCommentError] = useState('')
 
   const loadInteractions = useCallback(async () => {
     try {
@@ -65,7 +68,14 @@ const StoryDetail = () => {
         const data = await getReaderStoryDetail(storyId)
         setStory(data?.story || null)
         setChapters(Array.isArray(data?.chapters) ? data.chapters : [])
-        setSaved(isStorySaved(storyId))
+        if (currentReader) {
+          try {
+            const library = await getReaderLibrary()
+            setSaved(library.some((item) => item._id === storyId))
+          } catch {
+            setSaved(false)
+          }
+        }
         await loadInteractions()
       } catch (err) {
         setError(err.response?.data?.message || err.message || 'Không thể tải thông tin truyện.')
@@ -77,22 +87,46 @@ const StoryDetail = () => {
     fetchDetail()
   }, [storyId, loadInteractions])
 
-  const handleToggleSave = () => {
+  const handleToggleSave = async () => {
     if (!story) return
-    const nextState = toggleSaveStoryToLibrary(story)
-    setSaved(nextState)
+    if (!currentReader) {
+      sessionStorage.setItem('readerLockNotice', 'Vui lòng đăng nhập để lưu truyện yêu thích.')
+      navigate('/login')
+      return
+    }
+    if (saved && !window.confirm(`Bạn có chắc muốn gỡ “${story.title}” khỏi Tủ sách yêu thích?`)) return
+    try {
+      if (saved) await removeStoryFromLibrary(story._id)
+      else await saveStoryToLibrary(story)
+      setSaved(!saved)
+    } catch (requestError) {
+      alert(requestError.response?.data?.message || 'Không thể cập nhật Tủ sách.')
+    }
+  }
+
+  const handleChapterClick = (event, chapter) => {
+    const isFree = Boolean(chapter.isFree) || (chapter.price || 0) === 0
+    if (currentReader || isFree) return
+
+    event.preventDefault()
+    sessionStorage.setItem('readerLockNotice', 'Vui lòng đăng nhập để mở khóa chương trả phí.')
+    navigate('/login')
   }
 
   const handleSubmitComment = async (e) => {
     e.preventDefault()
-    if (!commentText.trim()) return
+    if (!commentText.trim()) {
+      setCommentError('Vui lòng nhập nội dung')
+      return
+    }
+    setCommentError('')
     setCommentSubmitting(true)
     try {
       await createStoryComment(storyId, { content: commentText.trim() })
       setCommentText('')
       await loadInteractions()
     } catch (err) {
-      alert(err.response?.data?.message || 'Không thể gửi bình luận.')
+      setCommentError(err.response?.data?.message || 'Không thể gửi bình luận.')
     } finally {
       setCommentSubmitting(false)
     }
@@ -201,6 +235,7 @@ const StoryDetail = () => {
             {firstChapter ? (
               <Link
                 to={`/stories/${story._id}/chapters/${firstChapter._id}`}
+                onClick={(event) => handleChapterClick(event, firstChapter)}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1976D2] hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors"
               >
                 <FiBookOpen className="w-4 h-4" />
@@ -222,7 +257,7 @@ const StoryDetail = () => {
               }`}
             >
               <FiBookmark className={`w-4 h-4 ${saved ? 'fill-[#7C4DFF]' : ''}`} />
-              <span>{saved ? 'Đã lưu vào Tủ sách' : 'Lưu vào Tủ sách'}</span>
+              <span>{saved ? 'Đã yêu thích' : 'Thêm vào yêu thích'}</span>
             </button>
           </div>
         </div>
@@ -246,6 +281,7 @@ const StoryDetail = () => {
                 <Link
                   key={chapter._id}
                   to={`/stories/${story._id}/chapters/${chapter._id}`}
+                  onClick={(event) => handleChapterClick(event, chapter)}
                   className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200/70 hover:border-[#1976D2] hover:bg-blue-50/30 transition-all"
                 >
                   <div className="min-w-0">
@@ -354,6 +390,7 @@ const StoryDetail = () => {
               <span>Gửi</span>
             </button>
           </form>
+          {commentError && <p role="alert" className="-mt-3 text-xs font-medium text-rose-600">{commentError}</p>}
 
           <div className="space-y-3 max-h-96 overflow-y-auto">
             {comments.length === 0 ? (

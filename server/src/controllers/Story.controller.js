@@ -1,4 +1,30 @@
+import { createHash } from "node:crypto";
 import * as StoryService from "../services/Story.service.js";
+import { isSupportedCoverImage, uploadStoryCoverToCloudinary } from "../services/StoryCover.service.js";
+
+export const uploadWriterStoryCover = async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ message: "Vui lòng chọn tệp ảnh bìa .jpg hoặc .png." });
+        }
+        if (!isSupportedCoverImage(req.file.buffer)) {
+            return res.status(400).json({ message: "Chỉ chọn ảnh bìa định dạng .jpg hoặc .png." });
+        }
+
+        const uploaded = await uploadStoryCoverToCloudinary(req.file);
+        return res.status(201).json({
+            message: "Tải ảnh bìa lên thành công.",
+            coverImage: uploaded.url,
+            publicId: uploaded.publicId
+        });
+    } catch (error) {
+        console.error("Error uploading writer story cover:", error);
+        if (error.code === "CLOUDINARY_NOT_CONFIGURED") {
+            return res.status(503).json({ message: error.message });
+        }
+        return res.status(502).json({ message: "Tải ảnh bìa lên thất bại. Vui lòng thử lại." });
+    }
+};
 
 export const getAllAprrovedStories = async (req, res) => {
     try {
@@ -187,7 +213,10 @@ export const getReaderStoryDetail = async (req, res) => {
 export const getReaderChapterContent = async (req, res) => {
     try {
         const { storyId, chapterId } = req.params;
-        const result = await StoryService.getReaderChapterContentService(storyId, chapterId, req.reader?._id);
+        const viewerKey = req.reader?._id
+            ? `reader:${req.reader._id}`
+            : `guest:${createHash("sha256").update(`${req.ip}|${req.get("user-agent") || ""}`).digest("hex")}`;
+        const result = await StoryService.getReaderChapterContentService(storyId, chapterId, req.reader?._id, viewerKey);
         if (result.error) {
             return res.status(result.statusCode || 404).json({
                 message: result.error

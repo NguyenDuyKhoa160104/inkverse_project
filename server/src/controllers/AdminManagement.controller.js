@@ -1,4 +1,6 @@
 import * as AdminManagementService from "../services/AdminManagement.service.js";
+import * as AccountRoleService from "../services/AccountRole.service.js";
+import * as RevenueShareService from "../services/RevenueShare.service.js";
 
 const sendResult = (res, result) => {
     if (result.error) return res.status(result.statusCode || 400).json({ message: result.error });
@@ -13,6 +15,15 @@ const handle = (label, action) => async (req, res) => {
         return res.status(500).json({ message: "Lỗi hệ thống" });
     }
 };
+
+export const getAccounts = handle("admin get accounts", () => AccountRoleService.getAdminAccountsService());
+export const updateAccountRole = handle("admin update account role", req =>
+    AccountRoleService.updateAccountRoleService(req.body, req.admin)
+);
+export const getRevenueShareSettings = handle("admin get revenue share settings", () => RevenueShareService.getRevenueShareSettingsService());
+export const updateRevenueShareSettings = handle("admin update revenue share settings", req =>
+    RevenueShareService.updateRevenueShareSettingsService(req.admin._id, req.body?.writerPercent)
+);
 
 // Categories
 export const getCategories = handle("admin get categories", req => AdminManagementService.getAdminCategoriesService(req.query));
@@ -32,7 +43,7 @@ export const deleteCategory = handle("admin delete category", req => AdminManage
 
 // Writers
 export const getWriters = handle("admin get writers", req => AdminManagementService.getAdminWritersService(req.query));
-export const updateWriterStatus = handle("admin update writer status", req => AdminManagementService.updateAdminWriterStatusService(req.params.writerId, req.body?.isActive));
+export const updateWriterStatus = handle("admin update writer status", req => AdminManagementService.updateAdminWriterStatusService(req.params.writerId, req.body));
 
 // Readers
 export const getReaders = handle("admin get readers", req => AdminManagementService.getAdminReadersService(req.query));

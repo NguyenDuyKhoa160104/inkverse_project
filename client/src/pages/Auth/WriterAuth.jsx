@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { loginWriter, registerWriter } from '../../services/writer.service'
+import { loginWriter, registerWriter, requestWriterPasswordOtp, resetWriterPassword } from '../../services/writer.service'
 
 const WriterAuth = ({ initialMode = 'login' }) => {
   const navigate = useNavigate()
@@ -8,8 +8,15 @@ const WriterAuth = ({ initialMode = 'login' }) => {
   const [penName, setPenName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [rememberMe, setRememberMe] = useState(false)
+  const [otp, setOtp] = useState('')
+  const [newPassword, setNewPassword] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => {
+    const lockNotice = sessionStorage.getItem('writerLockNotice')
+    sessionStorage.removeItem('writerLockNotice')
+    return lockNotice || ''
+  })
   const [success, setSuccess] = useState('')
 
   const handleSubmit = async (e) => {
@@ -19,8 +26,16 @@ const WriterAuth = ({ initialMode = 'login' }) => {
     setLoading(true)
 
     try {
-      if (mode === 'login') {
-        await loginWriter({ email, password })
+      if (mode === 'forgot') {
+        const res = await requestWriterPasswordOtp(email)
+        setSuccess(res.message)
+        setMode('reset')
+      } else if (mode === 'reset') {
+        const res = await resetWriterPassword({ email, otp, newPassword })
+        setSuccess(res.message)
+        setMode('login')
+      } else if (mode === 'login') {
+        await loginWriter({ email, password, rememberMe })
         navigate('/writer/stories')
       } else {
         const res = await registerWriter({ penName, email, password })
@@ -42,7 +57,7 @@ const WriterAuth = ({ initialMode = 'login' }) => {
             ✍️ InkVerse Writer Studio
           </div>
           <h1 className="text-2xl font-bold text-slate-900">
-            {mode === 'login' ? 'Đăng nhập Tác giả' : 'Đăng ký tài khoản Tác giả'}
+            {mode === 'login' ? 'Đăng nhập Tác giả' : mode === 'register' ? 'Đăng ký tài khoản Tác giả' : mode === 'forgot' ? 'Quên mật khẩu' : 'Đặt lại mật khẩu'}
           </h1>
           <p className="text-xs text-slate-500">
             Sáng tác, quản lý chương truyện và theo dõi doanh thu thời gian thực
@@ -116,17 +131,23 @@ const WriterAuth = ({ initialMode = 'login' }) => {
             />
           </div>
 
-          <div>
+          <div hidden={mode === 'forgot'}>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">Mật khẩu</label>
             <input
               type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              required={mode === 'login' || mode === 'register' || mode === 'reset'}
+              minLength={mode === 'reset' ? 6 : undefined}
+              value={mode === 'reset' ? newPassword : password}
+              onChange={(e) => mode === 'reset' ? setNewPassword(e.target.value) : setPassword(e.target.value)}
+              hidden={mode === 'forgot'}
               placeholder="••••••••"
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#7C4DFF] text-sm"
             />
           </div>
+
+          {mode === 'reset' && <div><label className="block text-xs font-semibold text-slate-700 mb-1.5">Mã OTP (xem console BE)</label><input required inputMode="numeric" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200" /><p className="mt-1 text-xs text-slate-500">Mật khẩu mới tối thiểu 6 ký tự.</p></div>}
+
+          {mode === 'login' && <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} /> Ghi nhớ đăng nhập</label>}
 
           <button
             type="submit"
@@ -137,9 +158,12 @@ const WriterAuth = ({ initialMode = 'login' }) => {
               ? 'Đang xử lý...'
               : mode === 'login'
                 ? 'Vào Writer Studio'
-                : 'Đăng ký làm Tác giả'}
+                : mode === 'register' ? 'Đăng ký làm Tác giả' : mode === 'forgot' ? 'Gửi mã OTP' : 'Đặt lại mật khẩu'}
           </button>
         </form>
+
+        {mode === 'login' && <button type="button" onClick={() => { setError(''); setSuccess(''); setMode('forgot') }} className="text-sm text-[#7C4DFF] hover:underline">Quên mật khẩu?</button>}
+        {(mode === 'forgot' || mode === 'reset') && <button type="button" onClick={() => { setMode('login'); setError(''); setSuccess('') }} className="text-sm text-slate-500 hover:underline">Quay lại đăng nhập</button>}
 
         {mode === 'login' && (
           <button

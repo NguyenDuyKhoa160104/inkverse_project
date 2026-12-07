@@ -1,6 +1,26 @@
 import mongoose from "mongoose";
 import { STORY_STATUS } from '../constants/Story.constants.js'
 
+const aiFindingSchema = new mongoose.Schema({
+    field: { type: String, enum: ["title", "description", "content"], required: true },
+    text: { type: String, required: true },
+    start: { type: Number, required: true },
+    end: { type: Number, required: true },
+    category: { type: String, default: "Nghi vấn" },
+    reason: { type: String, default: "" }
+}, { _id: false });
+
+const aiModerationSchema = new mongoose.Schema({
+    status: {
+        type: String,
+        enum: ["not_scanned", "safe", "flagged", "unavailable"],
+        default: "not_scanned"
+    },
+    model: { type: String, default: null },
+    checkedAt: { type: Date, default: null },
+    findings: { type: [aiFindingSchema], default: [] }
+}, { _id: false });
+
 const storySchema = new mongoose.Schema({
     writerId: {
         type: mongoose.Schema.Types.ObjectId,
@@ -49,6 +69,7 @@ const storySchema = new mongoose.Schema({
         type: String,
         default: null
     },
+    aiModeration: { type: aiModerationSchema, default: () => ({}) },
     reviewedBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Admin",

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import { ADMIN_ROLE, ADMIN_ISACTIVE } from "../constants/Admin.constant.js";
+import { ACCOUNT_ROLE } from "../constants/AccountRole.constant.js";
 
 const adminSchema = new mongoose.Schema({
     username: {
@@ -23,6 +24,11 @@ const adminSchema = new mongoose.Schema({
         type: String,
         trim: true
     },
+    bio: {
+        type: String,
+        trim: true,
+        default: null
+    },
     phone: {
         type: String,
         required: [true, "Số điện thoại là bắt buộc"],
@@ -32,6 +38,19 @@ const adminSchema = new mongoose.Schema({
         type: Number,
         enum: [ADMIN_ROLE.ADMIN, ADMIN_ROLE.SUPERADMIN],
         default: ADMIN_ROLE.ADMIN
+    },
+    accountRole: {
+        type: String,
+        enum: Object.values(ACCOUNT_ROLE),
+        default: ACCOUNT_ROLE.MANAGER
+    },
+    sessionVersion: {
+        type: Number,
+        default: 0
+    },
+    roleNotice: {
+        type: String,
+        default: null
     },
     isActive: {
         type: Number,

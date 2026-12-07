@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import ReviewNoteDialog from '../../components/writer/ReviewNoteDialog'
 import {
   deleteWriterChapter,
   getWriterChapters,
@@ -9,7 +10,7 @@ import {
 const STATUS_MAP = {
   0: { label: 'Bản nháp', style: 'bg-slate-100 text-slate-600 border-slate-200' },
   1: { label: 'Chờ duyệt', style: 'bg-amber-50 text-amber-700 border-amber-200' },
-  2: { label: 'Đã duyệt', style: 'bg-emerald-50 text-[#2E7D32] border-emerald-200' },
+  2: { label: 'Đã xuất bản', style: 'bg-emerald-50 text-[#2E7D32] border-emerald-200' },
   3: { label: 'Từ chối', style: 'bg-rose-50 text-rose-600 border-rose-200' },
   4: { label: 'Đã ẩn', style: 'bg-slate-200 text-slate-700 border-slate-300' },
 }
@@ -24,6 +25,7 @@ const ChaptersManagement = () => {
   const [statusFilter, setStatusFilter] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [actionLoadingId, setActionLoadingId] = useState(null)
+  const [reviewNoteChapter, setReviewNoteChapter] = useState(null)
 
   const fetchChapters = useCallback(async () => {
     setLoading(true)
@@ -102,7 +104,7 @@ const ChaptersManagement = () => {
             { value: '', label: 'Tất cả' },
             { value: '0', label: 'Bản nháp' },
             { value: '1', label: 'Chờ duyệt' },
-            { value: '2', label: 'Đã duyệt' },
+            { value: '2', label: 'Đã xuất bản' },
             { value: '3', label: 'Từ chối' },
             { value: '4', label: 'Đã ẩn' },
           ].map((tab) => (
@@ -178,11 +180,6 @@ const ChaptersManagement = () => {
                         <div className="font-bold text-slate-900">
                           Chương {chapter.chapterNumber}: {chapter.title}
                         </div>
-                        {chapter.reviewNote && (
-                          <div className="text-[11px] text-rose-600 mt-0.5">
-                            Lý do từ chối: {chapter.reviewNote}
-                          </div>
-                        )}
                       </td>
 
                       <td className="py-3.5 px-3 font-medium text-slate-600 whitespace-nowrap">
@@ -202,9 +199,20 @@ const ChaptersManagement = () => {
                       </td>
 
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <span className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${statusInfo.style}`}>
-                          {statusInfo.label}
-                        </span>
+                        <div className="inline-flex items-center gap-2">
+                          <span className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${statusInfo.style}`}>
+                            {statusInfo.label}
+                          </span>
+                          {chapter.status === 3 && (
+                            <button
+                              type="button"
+                              onClick={() => setReviewNoteChapter(chapter)}
+                              className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+                            >
+                              Xem lý do
+                            </button>
+                          )}
+                        </div>
                       </td>
 
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -250,12 +258,23 @@ const ChaptersManagement = () => {
                             </button>
                           )}
 
-                          <Link
-                            to={`/writer/stories/${storyId}/chapters/${chapter._id}/edit`}
-                            className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1976D2] font-semibold"
-                          >
-                            Sửa
-                          </Link>
+                          {chapter.status === 1 || chapter.isLocked || story?.isLocked ? (
+                            <button
+                              type="button"
+                              disabled
+                              title={chapter.status === 1 ? 'Chương đang chờ duyệt nên chưa thể chỉnh sửa.' : 'Chương hoặc truyện đang bị Admin khóa.'}
+                              className="cursor-not-allowed rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-400"
+                            >
+                              Sửa
+                            </button>
+                          ) : (
+                            <Link
+                              to={`/writer/stories/${storyId}/chapters/${chapter._id}/edit`}
+                              className="rounded-lg bg-blue-50 px-2.5 py-1 font-semibold text-[#1976D2] hover:bg-blue-100"
+                            >
+                              Sửa
+                            </Link>
+                          )}
 
                           <button
                             type="button"
@@ -275,6 +294,14 @@ const ChaptersManagement = () => {
           </div>
         )}
       </div>
+
+      {reviewNoteChapter && (
+        <ReviewNoteDialog
+          title={`Lý do từ chối chương ${reviewNoteChapter.chapterNumber}: ${reviewNoteChapter.title}`}
+          reason={reviewNoteChapter.reviewNote}
+          onClose={() => setReviewNoteChapter(null)}
+        />
+      )}
     </div>
   )
 }

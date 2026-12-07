@@ -7,6 +7,8 @@ import {
   updateWriterChapter,
 } from '../../services/writer.service'
 
+const PAID_CHAPTER_PRICE_ERROR = 'Giá bán chương trả phí tối thiểu phải từ 100 Xu trở lên và là số nguyên.'
+
 const ChapterForm = () => {
   const { storyId, chapterId } = useParams()
   const isEditMode = Boolean(chapterId)
@@ -60,6 +62,12 @@ const ChapterForm = () => {
 
   const handleSave = async (submitForReview = false) => {
     setError('')
+    const numericPrice = Number(price)
+    if (!isFree && (!Number.isInteger(numericPrice) || numericPrice < 100)) {
+      setError(PAID_CHAPTER_PRICE_ERROR)
+      return
+    }
+
     if (!title.trim() || !content.trim()) {
       setError('Vui lòng nhập đầy đủ Tên chương và Nội dung chương.')
       return
@@ -72,7 +80,7 @@ const ChapterForm = () => {
         title: title.trim(),
         content: content.trim(),
         isFree,
-        price: isFree ? 0 : Number(price) || 0,
+        price: isFree ? 0 : numericPrice,
       }
 
       if (isEditMode) {
@@ -163,14 +171,20 @@ const ChapterForm = () => {
 
           {!isFree && (
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Giá mở khóa (Xu)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Giá mở khóa (Xu, tối thiểu 100)</label>
               <input
                 type="number"
-                min={0}
+                min={100}
+                step={1}
+                required
                 value={price}
-                onChange={(e) => setPrice(e.target.value)}
+                onChange={(e) => {
+                  setPrice(e.target.value)
+                  if (error === PAID_CHAPTER_PRICE_ERROR) setError('')
+                }}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#1976D2] text-sm"
               />
+              <p className="mt-1.5 text-[11px] text-slate-500">Nhập số nguyên từ 100 Xu trở lên.</p>
             </div>
           )}
         </div>

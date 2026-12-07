@@ -5,8 +5,10 @@ import Writer from "../models/Writer.js";
 import Reader from "../models/Reader.js";
 import { WRITER_ISACTIVE } from "../constants/Writer.constant.js";
 import { READER_ISACTIVE } from "../constants/Reader.constant.js";
+import { getLockUntil, reactivateExpiredAccountLocks } from "./AccountLock.service.js";
 
 const escapeRegex = (value = "") => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const LOCK_DURATIONS = new Set(["3d", "7d", "permanent"]);
 
 const toSlug = (text = "") => {
     return text
@@ -198,6 +200,7 @@ export const deleteAdminCategoryService = async (categoryId) => {
 
 export const getAdminWritersService = async ({ search, isActive } = {}) => {
     try {
+        await reactivateExpiredAccountLocks();
         const filter = {};
         if (isActive !== undefined && isActive !== "" && !Number.isNaN(Number(isActive))) {
             filter.isActive = Number(isActive);
@@ -207,10 +210,11 @@ export const getAdminWritersService = async ({ search, isActive } = {}) => {
             filter.$or = [{ penName: regex }, { email: regex }];
         }
 
-        const writers = await Writer.find(filter)
-            .select("-password")
+        const allWriters = await Writer.find(filter)
+            .select("-password -sessionVersion")
             .sort({ createdAt: -1 })
             .lean();
+        const writers = allWriters.filter(writer => !writer.accountRole || writer.accountRole === "writer");
 
         const writerIds = writers.map(w => w._id);
         const storyCounts = writerIds.length ? await Story.aggregate([
@@ -232,7 +236,7 @@ export const getAdminWritersService = async ({ search, isActive } = {}) => {
     }
 };
 
-export const updateAdminWriterStatusService = async (writerId, isActive) => {
+export const updateAdminWriterStatusService = async (writerId, { isActive, banReason = null, duration } = {}) => {
     try {
         if (!mongoose.Types.ObjectId.isValid(writerId)) {
             return { error: "ID tác giả không hợp lệ", statusCode: 400 };
@@ -242,11 +246,33 @@ export const updateAdminWriterStatusService = async (writerId, isActive) => {
             return { error: "Trạng thái tác giả không hợp lệ", statusCode: 400 };
         }
 
+        let updatePayload;
+        if (statusVal === WRITER_ISACTIVE.ACTIVE) {
+            updatePayload = { isActive: WRITER_ISACTIVE.ACTIVE, banReason: null, banUntil: null };
+        } else {
+            const reason = typeof banReason === "string" ? banReason.trim() : "";
+            const lockDuration = statusVal === WRITER_ISACTIVE.BANNED ? "permanent" : duration;
+            if (!reason) {
+                return { error: "Vui lòng nhập lý do khóa tài khoản", statusCode: 400 };
+            }
+            if (!LOCK_DURATIONS.has(lockDuration)) {
+                return { error: "Thời hạn khóa không hợp lệ", statusCode: 400 };
+            }
+            updatePayload = {
+                isActive: lockDuration === "permanent" ? WRITER_ISACTIVE.BANNED : WRITER_ISACTIVE.INACTIVE,
+                banReason: reason,
+                banUntil: getLockUntil(lockDuration)
+            };
+        }
+
+        const updateOperation = statusVal === WRITER_ISACTIVE.ACTIVE
+            ? { $set: updatePayload }
+            : { $set: updatePayload, $inc: { sessionVersion: 1 } };
         const writer = await Writer.findByIdAndUpdate(
             writerId,
-            { isActive: statusVal },
+            updateOperation,
             { new: true }
-        ).select("-password").lean();
+        ).select("-password -sessionVersion").lean();
 
         if (!writer) {
             return { error: "Không tìm thấy tác giả", statusCode: 404 };
@@ -266,13 +292,14 @@ export const updateAdminWriterStatusService = async (writerId, isActive) => {
 
 const formatReader = (reader) => {
     const {
-        avatar_url: avatarUrl,
-        wallet_balance: walletBalance,
-        ban_reason: banReason,
-        ban_until: banUntil,
+        avatarUrl,
+        walletBalance,
+        banReason,
+        banUntil,
         ...readerData
     } = reader;
     delete readerData.pendingTopupCredits;
+    delete readerData.sessionVersion;
 
     return {
         ...readerData,
@@ -285,6 +312,7 @@ const formatReader = (reader) => {
 
 export const getAdminReadersService = async ({ search, isActive } = {}) => {
     try {
+        await reactivateExpiredAccountLocks();
         const filter = {};
         if (isActive !== undefined && isActive !== "" && !Number.isNaN(Number(isActive))) {
             filter.isActive = Number(isActive);
@@ -294,10 +322,11 @@ export const getAdminReadersService = async ({ search, isActive } = {}) => {
             filter.$or = [{ fullName: regex }, { email: regex }];
         }
 
-        const readers = await Reader.find(filter)
-            .select("-password")
+        const allReaders = await Reader.find(filter)
+            .select("-password -sessionVersion")
             .sort({ createdAt: -1 })
             .lean();
+        const readers = allReaders.filter(reader => !reader.accountRole || reader.accountRole === "reader");
 
         return {
             total: readers.length,
@@ -309,7 +338,7 @@ export const getAdminReadersService = async ({ search, isActive } = {}) => {
     }
 };
 
-export const updateAdminReaderStatusService = async (readerId, { isActive, banReason = null, banUntil = null } = {}) => {
+export const updateAdminReaderStatusService = async (readerId, { isActive, banReason = null, duration } = {}) => {
     try {
         if (!mongoose.Types.ObjectId.isValid(readerId)) {
             return { error: "ID độc giả không hợp lệ", statusCode: 400 };
@@ -319,17 +348,32 @@ export const updateAdminReaderStatusService = async (readerId, { isActive, banRe
             return { error: "Trạng thái độc giả không hợp lệ", statusCode: 400 };
         }
 
-        const updatePayload = {
-            isActive: statusVal,
-            ban_reason: statusVal === READER_ISACTIVE.ACTIVE ? null : (banReason?.trim() || "Vi phạm quy định nền tảng"),
-            ban_until: statusVal === READER_ISACTIVE.ACTIVE ? null : (banUntil || null)
-        };
+        let updatePayload;
+        if (statusVal === READER_ISACTIVE.ACTIVE) {
+            updatePayload = { isActive: READER_ISACTIVE.ACTIVE, banReason: null, banUntil: null };
+        } else {
+            const reason = typeof banReason === "string" ? banReason.trim() : "";
+            if (!reason) {
+                return { error: "Vui lòng nhập lý do khóa tài khoản", statusCode: 400 };
+            }
+            if (!LOCK_DURATIONS.has(duration)) {
+                return { error: "Thời hạn khóa không hợp lệ", statusCode: 400 };
+            }
+            updatePayload = {
+                isActive: READER_ISACTIVE.INACTIVE,
+                banReason: reason,
+                banUntil: getLockUntil(duration)
+            };
+        }
 
+        const updateOperation = statusVal === READER_ISACTIVE.ACTIVE
+            ? { $set: updatePayload }
+            : { $set: updatePayload, $inc: { sessionVersion: 1 } };
         const reader = await Reader.findByIdAndUpdate(
             readerId,
-            updatePayload,
+            updateOperation,
             { new: true }
-        ).select("-password").lean();
+        ).select("-password -sessionVersion").lean();
 
         if (!reader) {
             return { error: "Không tìm thấy độc giả", statusCode: 404 };

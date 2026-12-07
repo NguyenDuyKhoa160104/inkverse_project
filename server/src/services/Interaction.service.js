@@ -5,6 +5,7 @@ import Story from "../models/Story.js";
 import Chapter from "../models/Chapter.js";
 import { STORY_STATUS } from "../constants/Story.constants.js";
 import { CHAPTER_STATUS } from "../constants/Chapter.constant.js";
+import { hasProhibitedCommunityLanguage } from "../constants/CommunityRules.constant.js";
 
 // ==================== READER COMMENTS & REVIEWS ====================
 
@@ -32,8 +33,11 @@ export const createStoryCommentService = async (readerId, storyId, { content, ch
         if (!mongoose.Types.ObjectId.isValid(storyId)) {
             return { error: "ID truyện không hợp lệ", statusCode: 400 };
         }
-        if (!content || !content.trim()) {
-            return { error: "Nội dung bình luận không được để trống", statusCode: 400 };
+        if (typeof content !== "string" || !content.trim()) {
+            return { error: "Vui lòng nhập nội dung", statusCode: 400 };
+        }
+        if (hasProhibitedCommunityLanguage(content)) {
+            return { error: "Bình luận chứa từ ngữ không hợp lệ", statusCode: 400 };
         }
 
         const storyExists = await Story.exists({ _id: storyId, status: STORY_STATUS.APPROVED });
@@ -147,6 +151,12 @@ export const createChapterReviewService = async (readerId, storyId, chapterId, {
         const numRating = Number(rating);
         if (Number.isNaN(numRating) || numRating < 1 || numRating > 5) {
             return { error: "Điểm đánh giá phải từ 1 đến 5 sao", statusCode: 400 };
+        }
+        if (typeof comment !== "string") {
+            return { error: "Nội dung đánh giá không hợp lệ", statusCode: 400 };
+        }
+        if (comment.trim() && hasProhibitedCommunityLanguage(comment)) {
+            return { error: "Bình luận chứa từ ngữ không hợp lệ", statusCode: 400 };
         }
 
         const chapterExists = await Chapter.exists({

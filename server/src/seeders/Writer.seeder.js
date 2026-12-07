@@ -47,11 +47,18 @@ const sampleWriters = [
 const WriterSeeder = async () => {
     try {
         let seededCount = 0;
+        let updatedCount = 0;
 
         for (const writerData of sampleWriters) {
             const existingWriter = await Writer.findOne({ email: writerData.email });
             if (existingWriter) {
-                console.log(`Writer already exists with email: ${writerData.email}`);
+                const mutableWriterData = { ...writerData };
+                delete mutableWriterData.password;
+                existingWriter.set(mutableWriterData);
+                if (existingWriter.isModified()) {
+                    await existingWriter.save();
+                    updatedCount++;
+                }
                 continue;
             }
 
@@ -60,7 +67,7 @@ const WriterSeeder = async () => {
             seededCount++;
         }
 
-        console.log(`Successfully seeded ${seededCount} writer(s).`);
+        console.log(`Seeded ${seededCount} writer(s), updated ${updatedCount} existing writer(s).`);
     } catch (error) {
         console.error("Error seeding writers:", error);
         throw error;

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getAdminWriters, updateAdminWriterStatus } from '../../services/admin.service'
+import { getAdminWriters, updateAdminWriterStatus, getCurrentAdmin } from '../../services/admin.service'
+import AccountLockDialog from '../../components/admin/AccountLockDialog'
+import AccountRoleDialog from '../../components/admin/AccountRoleDialog'
 
 const WRITER_STATUS = {
-  0: { label: 'Ngừng hoạt động', style: 'bg-amber-50 text-amber-700 border-amber-200' },
+  0: { label: 'Bị khóa', style: 'bg-amber-50 text-amber-700 border-amber-200' },
   1: { label: 'Đang hoạt động', style: 'bg-emerald-50 text-[#2E7D32] border-emerald-200' },
-  2: { label: 'Bị cấm', style: 'bg-rose-50 text-rose-600 border-rose-200' },
+  2: { label: 'Bị khóa vĩnh viễn', style: 'bg-rose-50 text-rose-600 border-rose-200' },
 }
 
 const WriterManagement = () => {
@@ -14,6 +16,10 @@ const WriterManagement = () => {
   const [statusFilter, setStatusFilter] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [busyId, setBusyId] = useState(null)
+  const [writerToLock, setWriterToLock] = useState(null)
+  const [writerForRole, setWriterForRole] = useState(null)
+  const currentAdmin = getCurrentAdmin()
+  const isSuperAdmin = currentAdmin?.role === 2 || currentAdmin?.role === '2'
 
   const fetchWriters = useCallback(async () => {
     setLoading(true)
@@ -35,13 +41,36 @@ const WriterManagement = () => {
     fetchWriters()
   }, [fetchWriters])
 
-  const handleStatusChange = async (writerId, nextStatus) => {
-    setBusyId(writerId)
+  const handleToggleLock = async (writer) => {
+    if (writer.isActive === 1) {
+      setWriterToLock(writer)
+      return
+    }
+
+    setBusyId(writer._id)
     try {
-      await updateAdminWriterStatus(writerId, nextStatus)
+      await updateAdminWriterStatus(writer._id, { isActive: 1 })
       await fetchWriters()
     } catch (err) {
       alert(err.response?.data?.message || 'Không thể cập nhật trạng thái tác giả.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleConfirmLock = async ({ duration, banReason }) => {
+    if (!writerToLock) return
+    setBusyId(writerToLock._id)
+    try {
+      await updateAdminWriterStatus(writerToLock._id, {
+        isActive: 0,
+        duration,
+        banReason,
+      })
+      setWriterToLock(null)
+      await fetchWriters()
+    } catch (err) {
+      alert(err.response?.data?.message || 'Không thể khóa tài khoản tác giả.')
     } finally {
       setBusyId(null)
     }
@@ -62,8 +91,8 @@ const WriterManagement = () => {
           {[
             { value: '', label: 'Tất cả' },
             { value: '1', label: 'Đang hoạt động' },
-            { value: '0', label: 'Ngừng hoạt động' },
-            { value: '2', label: 'Bị cấm' },
+            { value: '0', label: 'Bị khóa' },
+            { value: '2', label: 'Bị khóa vĩnh viễn' },
           ].map((tab) => (
             <button
               key={tab.value}
@@ -134,6 +163,16 @@ const WriterManagement = () => {
                             <div className="text-[11px] text-slate-400 truncate max-w-[200px]">
                               {writer.bio || 'Chưa có tiểu sử'}
                             </div>
+                            {writer.banReason && (
+                              <div className="mt-0.5 max-w-[240px] truncate text-[11px] text-rose-500">
+                                Lý do khóa: {writer.banReason}
+                              </div>
+                            )}
+                            {writer.banUntil && (
+                              <div className="text-[11px] text-slate-400">
+                                Mở khóa: {new Date(writer.banUntil).toLocaleString('vi-VN')}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -150,37 +189,28 @@ const WriterManagement = () => {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => setWriterForRole({ ...writer, name: writer.penName, role: writer.accountRole || 'writer' })}
+                            className="mr-1.5 rounded-lg bg-blue-50 px-2.5 py-1.5 font-semibold text-[#1976D2] hover:bg-blue-100"
+                          >
+                            Phân quyền
+                          </button>
+                        )}
                         <div className="inline-flex items-center gap-1.5">
-                          {writer.isActive !== 1 && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleStatusChange(writer._id, 1)}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#2E7D32] font-semibold cursor-pointer"
-                            >
-                              Kích hoạt
-                            </button>
-                          )}
-                          {writer.isActive === 1 && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleStatusChange(writer._id, 0)}
-                              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 font-semibold cursor-pointer"
-                            >
-                              Tạm khóa
-                            </button>
-                          )}
-                          {writer.isActive !== 2 && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleStatusChange(writer._id, 2)}
-                              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold cursor-pointer"
-                            >
-                              Cấm
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleToggleLock(writer)}
+                            className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer disabled:opacity-50 ${
+                              writer.isActive === 1
+                                ? 'bg-rose-50 hover:bg-rose-100 text-rose-600'
+                                : 'bg-emerald-50 hover:bg-emerald-100 text-[#2E7D32]'
+                            }`}
+                          >
+                            {writer.isActive === 1 ? 'Khóa tài khoản' : 'Mở khóa'}
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -191,6 +221,22 @@ const WriterManagement = () => {
           </div>
         )}
       </div>
+
+      {writerToLock && (
+        <AccountLockDialog
+          accountName={writerToLock.penName}
+          isSubmitting={busyId === writerToLock._id}
+          onCancel={() => setWriterToLock(null)}
+          onConfirm={handleConfirmLock}
+        />
+      )}
+      {writerForRole && (
+        <AccountRoleDialog
+          account={writerForRole}
+          onClose={() => setWriterForRole(null)}
+          onUpdated={fetchWriters}
+        />
+      )}
     </div>
   )
 }

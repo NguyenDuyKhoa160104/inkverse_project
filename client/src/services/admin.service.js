@@ -8,6 +8,9 @@ export const loginAdmin = async ({ username, password }) => {
   if (data?.admin) {
     localStorage.setItem('adminUser', JSON.stringify(data.admin))
   }
+  if (data?.notification) {
+    window.dispatchEvent(new CustomEvent('app-toast', { detail: { message: data.notification } }))
+  }
   window.dispatchEvent(new Event('auth-change'))
   return data
 }
@@ -15,22 +18,52 @@ export const loginAdmin = async ({ username, password }) => {
 export const logoutAdmin = () => {
   localStorage.removeItem('adminToken')
   localStorage.removeItem('adminUser')
+  sessionStorage.removeItem('adminToken')
+  sessionStorage.removeItem('adminUser')
   window.dispatchEvent(new Event('auth-change'))
 }
 
 export const getCurrentAdmin = () => {
-  const token = localStorage.getItem('adminToken')
+  const token = localStorage.getItem('adminToken') || sessionStorage.getItem('adminToken')
   if (!token) return null
   try {
-    const raw = localStorage.getItem('adminUser')
+    const raw = localStorage.getItem('adminUser') || sessionStorage.getItem('adminUser')
     return raw ? JSON.parse(raw) : { username: 'Admin' }
   } catch {
     return { username: 'Admin' }
   }
 }
 
+export const updateCurrentAdmin = (updates) => {
+  const admin = getCurrentAdmin()
+  if (!admin) return null
+  const updatedAdmin = { ...admin, ...updates }
+  const storage = localStorage.getItem('adminToken') ? localStorage : sessionStorage
+  storage.setItem('adminUser', JSON.stringify(updatedAdmin))
+  window.dispatchEvent(new Event('auth-change'))
+  return updatedAdmin
+}
+
+export const getAdminProfile = async () => (await apiAdmin.get('/profile')).data
+export const updateAdminProfile = async (payload) => (await apiAdmin.patch('/profile', payload)).data
+export const uploadAdminAvatar = async (file) => {
+  const formData = new FormData()
+  formData.append('avatar', file)
+  return (await apiAdmin.post('/profile/avatar', formData)).data
+}
+export const changeAdminPassword = async (payload) => (await apiAdmin.patch('/profile/password', payload)).data
+export const getRevenueShareSettings = async () => (await apiAdmin.get('/revenue-share')).data
+export const updateRevenueShareSettings = async (writerPercent) => (await apiAdmin.patch('/revenue-share', { writerPercent })).data
+export const getAdminDashboardStats = async () => (await apiAdmin.get('/dashboard/stats')).data
+export const exportAdminDashboardExcel = async (report) => (await apiAdmin.post('/dashboard/export', { report }, { responseType: 'blob' }))
+
 export const getAllStoriesAdmin = async (params = {}) => {
   const { data } = await apiAdmin.get('/stories', { params })
+  return data
+}
+
+export const getAdminStoryDetail = async (storyId) => {
+  const { data } = await apiAdmin.get(`/stories/${storyId}`)
   return data
 }
 
@@ -96,8 +129,8 @@ export const getAdminWriters = async (params = {}) => {
   return data
 }
 
-export const updateAdminWriterStatus = async (writerId, isActive) => {
-  const { data } = await apiAdmin.patch(`/writers/${writerId}/status`, { isActive })
+export const updateAdminWriterStatus = async (writerId, payload) => {
+  const { data } = await apiAdmin.patch(`/writers/${writerId}/status`, payload)
   return data
 }
 
@@ -109,5 +142,15 @@ export const getAdminReaders = async (params = {}) => {
 
 export const updateAdminReaderStatus = async (readerId, payload) => {
   const { data } = await apiAdmin.patch(`/readers/${readerId}/status`, payload)
+  return data
+}
+
+export const getAdminAccounts = async () => {
+  const { data } = await apiAdmin.get('/accounts')
+  return data
+}
+
+export const updateAdminAccountRole = async (email, role) => {
+  const { data } = await apiAdmin.patch('/accounts/role', { email, role })
   return data
 }

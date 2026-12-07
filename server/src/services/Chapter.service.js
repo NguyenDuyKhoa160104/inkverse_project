@@ -2,6 +2,10 @@ import mongoose from "mongoose";
 import Chapter from "../models/Chapter.js";
 import Story from "../models/Story.js";
 import { CHAPTER_STATUS } from "../constants/Chapter.constant.js";
+import { scanSubmittedContent } from "./AiModeration.service.js";
+
+const PAID_CHAPTER_PRICE_ERROR = "Giá bán chương trả phí tối thiểu phải từ 100 Xu trở lên và là số nguyên.";
+const isValidPaidChapterPrice = (price) => Number.isInteger(price) && price >= 100;
 
 const verifyStoryOwnership = async (writerId, storyId) => {
     if (!mongoose.Types.ObjectId.isValid(storyId)) {
@@ -112,12 +116,15 @@ export const createWriterChapterService = async (writerId, storyId, payload) => 
             return { error: `Chương số ${targetNumber} đã tồn tại trong truyện này`, statusCode: 400 };
         }
 
-        const numericPrice = Number(price) || 0;
-        if (numericPrice < 0) {
-            return { error: "Giá chương không được âm", statusCode: 400 };
+        const numericPrice = Number(price);
+        if (!Boolean(isFree) && !isValidPaidChapterPrice(numericPrice)) {
+            return { error: PAID_CHAPTER_PRICE_ERROR, statusCode: 400 };
         }
 
         const initialStatus = submitForReview ? CHAPTER_STATUS.PENDING : CHAPTER_STATUS.DRAFT;
+        const aiModeration = submitForReview
+            ? await scanSubmittedContent({ title: title.trim(), content: content.trim() })
+            : undefined;
 
         const newChapter = await Chapter.create({
             storyId,
@@ -126,7 +133,8 @@ export const createWriterChapterService = async (writerId, storyId, payload) => 
             content: content.trim(),
             isFree: Boolean(isFree),
             price: isFree ? 0 : numericPrice,
-            status: initialStatus
+            status: initialStatus,
+            ...(aiModeration ? { aiModeration } : {})
         });
 
         return {
@@ -151,6 +159,9 @@ export const updateWriterChapterService = async (writerId, storyId, chapterId, p
         const chapter = await Chapter.findOne({ _id: chapterId, storyId });
         if (!chapter) {
             return { error: "Không tìm thấy chương truyện", statusCode: 404 };
+        }
+        if (chapter.status === CHAPTER_STATUS.PENDING) {
+            return { error: "Chương đang chờ duyệt nên chưa thể chỉnh sửa", statusCode: 403 };
         }
 
         const { chapterNumber, title, content, isFree, price } = payload;
@@ -187,17 +198,13 @@ export const updateWriterChapterService = async (writerId, storyId, chapterId, p
             chapter.content = content.trim();
         }
 
-        if (isFree !== undefined) {
-            chapter.isFree = Boolean(isFree);
+        const nextIsFree = isFree === undefined ? chapter.isFree : Boolean(isFree);
+        const nextPrice = price === undefined ? chapter.price : Number(price);
+        if (!nextIsFree && !isValidPaidChapterPrice(nextPrice)) {
+            return { error: PAID_CHAPTER_PRICE_ERROR, statusCode: 400 };
         }
-
-        if (price !== undefined && !chapter.isFree) {
-            const numericPrice = Number(price);
-            if (Number.isNaN(numericPrice) || numericPrice < 0) {
-                return { error: "Giá chương không hợp lệ", statusCode: 400 };
-            }
-            chapter.price = numericPrice;
-        }
+        chapter.isFree = nextIsFree;
+        chapter.price = nextIsFree ? 0 : nextPrice;
 
         await chapter.save();
 
@@ -230,6 +237,10 @@ export const updateWriterChapterStatusService = async (writerId, storyId, chapte
             return { error: "Không tìm thấy chương truyện", statusCode: 404 };
         }
 
+        if (nextStatus === CHAPTER_STATUS.PENDING && !chapter.isFree && !isValidPaidChapterPrice(chapter.price)) {
+            return { error: PAID_CHAPTER_PRICE_ERROR, statusCode: 400 };
+        }
+
         const allowedTransitions = {
             [CHAPTER_STATUS.DRAFT]: [CHAPTER_STATUS.PENDING],
             [CHAPTER_STATUS.REJECTED]: [CHAPTER_STATUS.PENDING, CHAPTER_STATUS.DRAFT],
@@ -249,6 +260,10 @@ export const updateWriterChapterStatusService = async (writerId, storyId, chapte
         chapter.status = nextStatus;
         if (nextStatus === CHAPTER_STATUS.PENDING) {
             chapter.reviewNote = null;
+            chapter.aiModeration = await scanSubmittedContent({
+                title: chapter.title,
+                content: chapter.content
+            });
         }
         await chapter.save();
 
