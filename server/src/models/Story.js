@@ -41,6 +41,10 @@ const storySchema = new mongoose.Schema({
         ],
         default: STORY_STATUS.DRAFT
     },
+    isLocked: {
+        type: Boolean,
+        default: false
+    },
     reviewNote: {
         type: String,
         default: null

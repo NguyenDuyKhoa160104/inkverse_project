@@ -2,7 +2,7 @@ import * as ReaderService from "../services/Reader.service.js";
 
 export const getProfile = async (req, res) => {
     try {
-        const { readerId } = req.params;
+        const readerId = req.params.readerId || req.reader?._id;
 
         const result = await ReaderService.getProfileService(readerId);
 
