@@ -1,18 +1,9 @@
-import { useState } from 'react'
-import Dashboard from './pages/Admin/Dashboard.jsx'
-import ReaderManagement from './pages/Admin/ReaderManagement.jsx'
-import WriterManagement from './pages/Admin/WriterManagement.jsx'
+import { RouterProvider } from 'react-router-dom'
+import router from './routes/index.routes'
+import './App.css'
 
 function App() {
-  const [activePage, setActivePage] = useState('dashboard')
-
-  return (
-    <div>
-      {activePage === 'dashboard' && <Dashboard onNavigate={setActivePage} />}
-      {activePage === 'readers' && <ReaderManagement onNavigate={setActivePage} />}
-      {activePage === 'writers' && <WriterManagement onNavigate={setActivePage} />}
-    </div>
-  )
+  return <RouterProvider router={router} />
 }
 
 export default App

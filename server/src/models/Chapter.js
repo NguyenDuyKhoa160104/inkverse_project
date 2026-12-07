@@ -38,6 +38,10 @@ const chapterSchema = new mongoose.Schema({
         ],
         default: CHAPTER_STATUS.DRAFT
     },
+    isLocked: {
+        type: Boolean,
+        default: false
+    },
     isFree: {
         type: Boolean,
         default: true

@@ -1,1369 +1,521 @@
-import React from 'react'
+import { useState } from 'react'
 
-// Dữ liệu cứng (Mock Data) cho Biểu đồ cột Doanh thu 10 tháng
-const revenueByMonth = [
-  { month: 'T1', value: '165M', height: '42%', current: false },
-  { month: 'T2', value: '148M', height: '38%', current: false },
-  { month: 'T3', value: '195M', height: '50%', current: false },
-  { month: 'T4', value: '215M', height: '55%', current: false },
-  { month: 'T5', value: '245M', height: '63%', current: false },
-  { month: 'T6', value: '268M', height: '69%', current: false },
-  { month: 'T7', value: '258M', height: '66%', current: false },
-  { month: 'T8', value: '272M', height: '70%', current: false },
-  { month: 'T9', value: '270M', height: '69%', current: false },
-  { month: 'T10 (Hiện tại)', value: '385.45M', height: '94%', current: true },
+const monthlyRevenue = [
+  { month: 'T1', value: 245, label: '245.0M' },
+  { month: 'T2', value: 228, label: '228.0M' },
+  { month: 'T3', value: 284, label: '284.0M' },
+  { month: 'T4', value: 308, label: '308.0M' },
+  { month: 'T5', value: 332, label: '332.0M' },
+  { month: 'T6', value: 315, label: '315.0M' },
+  { month: 'T7', value: 348, label: '348.0M' },
+  { month: 'T8', value: 360, label: '360.0M' },
+  { month: 'T9', value: 374, label: '374.0M' },
+  { month: 'T10 (Hiện tại)', value: 385.45, label: '385.45M', isCurrent: true },
 ]
 
-// Dữ liệu cứng cho Top Truyện Doanh Thu Cao Nhất
 const topStories = [
   {
     rank: 1,
     title: 'Vạn Cổ Đệ Nhất Thần',
     author: 'Phong Thanh Dương',
     revenueVnd: '89,200,000 đ',
-    revenueCoin: '892,000 Xu',
-    color: '#1E293B',
+    revenueXu: '892,000 Xu',
+    coverBg: 'from-blue-600 to-indigo-700',
     trend: 'up',
   },
   {
     rank: 2,
-    title: 'Ánh Đèn Cuối Ngõ',
-    author: 'Nam Cao',
+    title: 'Toàn Cầu Băng Phong: Ta...',
+    author: 'Mặc Vũ Trần Hương',
     revenueVnd: '64,150,000 đ',
-    revenueCoin: '641,500 Xu',
-    color: '#0F766E',
+    revenueXu: '641,500 Xu',
+    coverBg: 'from-cyan-500 to-blue-600',
     trend: 'up',
   },
   {
     rank: 3,
-    title: 'Mùa Hạ Không Tên',
-    author: 'Xuân Diệu',
+    title: 'Kiếm Lai: Thiên Địa Nhập...',
+    author: 'Phong Hỏa Hí Chư Hầu',
     revenueVnd: '48,900,000 đ',
-    revenueCoin: '489,000 Xu',
-    color: '#4338CA',
+    revenueXu: '489,000 Xu',
+    coverBg: 'from-amber-500 to-orange-600',
     trend: 'flat',
   },
   {
     rank: 4,
-    title: 'Chuyến Tàu Qua Phố Nhỏ',
-    author: 'Thạch Lam',
+    title: 'Dịu Dàng Trao Em Ánh Sa...',
+    author: 'Tuyết Miểu Các',
     revenueVnd: '37,820,000 đ',
-    revenueCoin: '378,200 Xu',
-    color: '#B45309',
+    revenueXu: '378,200 Xu',
+    coverBg: 'from-rose-400 to-pink-600',
     trend: 'up',
   },
 ]
 
-// Dữ liệu cứng cho Bảng Hoạt động Kiểm duyệt gần đây
-const recentModerations = [
+const aiActivities = [
   {
-    storyTitle: 'Huyết Chiến Ma Đô',
+    story: 'Huyết Chiến Ma Đô',
     chapterInfo: 'Chương 142 • 3,240 từ',
     author: 'Trần Bá Khiêm',
-    aiScore: '42.8%',
-    aiLabel: 'Rủi ro cao',
-    aiType: 'danger',
-    statusText: 'Cảnh báo vi phạm',
-    statusType: 'danger',
+    score: '42.8%',
+    scoreTag: 'Rủi ro cao',
+    scoreStyle: 'text-rose-600 bg-rose-50 border-rose-200',
+    status: 'Cảnh báo vi phạm',
+    statusStyle: 'text-rose-600 bg-rose-50 border-rose-200',
   },
   {
-    storyTitle: 'Ánh Đèn Cuối Ngõ',
-    chapterInfo: 'Chương 02 • 2,180 từ',
-    author: 'Nam Cao',
-    aiScore: '98.5%',
-    aiLabel: 'An toàn',
-    aiType: 'success',
-    statusText: 'Tự động duyệt',
-    statusType: 'success',
+    story: 'Giai Điệu Mùa Hè Rực Rỡ',
+    chapterInfo: 'Chương 15 • 2,180 từ',
+    author: 'Lê Mai Chi',
+    score: '98.5%',
+    scoreTag: 'An toàn',
+    scoreStyle: 'text-[#2E7D32] bg-emerald-50 border-emerald-200',
+    status: 'Tự động duyệt',
+    statusStyle: 'text-[#2E7D32] bg-emerald-50 border-emerald-200',
   },
   {
-    storyTitle: 'Mùa Hạ Không Tên',
-    chapterInfo: 'Chương 02 • 4,500 từ',
-    author: 'Xuân Diệu',
-    aiScore: '71.2%',
-    aiLabel: 'Nghi ngờ',
-    aiType: 'warning',
-    statusText: 'Chờ duyệt thủ công',
-    statusType: 'warning',
+    story: 'Trở Về Năm 1990 Làm Phú...',
+    chapterInfo: 'Chương 88 • 4,560 từ',
+    author: 'Nguyễn Hữu Tài',
+    score: '71.2%',
+    scoreTag: 'Nghi ngờ',
+    scoreStyle: 'text-[#7C4DFF] bg-violet-50 border-violet-200',
+    status: 'Chờ duyệt thủ công',
+    statusStyle: 'text-blue-700 bg-blue-50 border-blue-200',
   },
   {
-    storyTitle: 'Bí Mật Khu Rừng Xanh',
-    chapterInfo: 'Chương 01 • 1,950 từ',
-    author: 'Tô Hoài',
-    aiScore: '58.0%',
-    aiLabel: 'Trùng lặp',
-    aiType: 'danger',
-    statusText: 'Nghi vấn đạo văn',
-    statusType: 'danger',
+    story: 'Võ Thần Tái Thế Giới Ngoại',
+    chapterInfo: 'Chương 03 • 1,950 từ',
+    author: 'Hoàng Khắc Triều',
+    score: '58.0%',
+    scoreTag: 'Trùng lặp',
+    scoreStyle: 'text-amber-700 bg-amber-50 border-amber-200',
+    status: 'Nghi vấn đạo văn',
+    statusStyle: 'text-rose-600 bg-rose-50 border-rose-200',
   },
 ]
 
-export default function Dashboard({ onNavigate }) {
+const Dashboard = () => {
+  const [selectedPeriod, setSelectedPeriod] = useState('Tháng này (Tháng 10/2024)')
+  const [hoveredMonth, setHoveredMonth] = useState(null)
+
+  const maxRevenue = 420
+
   return (
-    <div className="admin-layout">
-      {/* CSS nội bộ giúp file Dashboard.jsx hoạt động độc lập */}
-      <style>{`
-        .admin-layout {
-          display: flex;
-          min-height: 100vh;
-          background-color: #F4F6F9;
-          font-family: 'Inter', system-ui, -apple-system, sans-serif;
-          color: #1E293B;
-        }
-
-        /* ================= SIDEBAR TRÁI ================= */
-        .admin-sidebar {
-          width: 250px;
-          background: #FFFFFF;
-          border-right: 1px solid #E2E8F0;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          flex-shrink: 0;
-        }
-
-        .sidebar-brand {
-          padding: 20px 20px 16px;
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          border-bottom: 1px solid #F1F5F9;
-        }
-
-        .brand-logo {
-          width: 36px;
-          height: 36px;
-          border-radius: 8px;
-          background: #1976D2;
-          color: #FFFFFF;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-weight: 800;
-          font-size: 16px;
-        }
-
-        .brand-title {
-          font-size: 15px;
-          font-weight: 800;
-          color: #0F172A;
-          letter-spacing: 0.3px;
-        }
-
-        .brand-sub {
-          font-size: 10px;
-          font-weight: 700;
-          color: #1976D2;
-          letter-spacing: 0.8px;
-        }
-
-        .sidebar-menu {
-          padding: 16px 12px;
-          flex: 1;
-        }
-
-        .menu-group-label {
-          font-size: 11px;
-          font-weight: 700;
-          color: #94A3B8;
-          padding: 12px 12px 6px;
-          text-transform: uppercase;
-          letter-spacing: 0.5px;
-        }
-
-        .menu-item {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 10px 12px;
-          border-radius: 8px;
-          font-size: 13.5px;
-          font-weight: 500;
-          color: #475569;
-          cursor: pointer;
-          margin-bottom: 4px;
-          transition: all 0.15s;
-        }
-
-        .menu-item:hover {
-          background: #F1F5F9;
-          color: #0F172A;
-        }
-
-        .menu-item.active {
-          background: #E3F2FD;
-          color: #1976D2;
-          font-weight: 600;
-        }
-
-        .menu-item-left {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-        }
-
-        .menu-badge-danger {
-          background: #FFEBEE;
-          color: #D32F2F;
-          font-size: 10px;
-          font-weight: 700;
-          padding: 2px 7px;
-          border-radius: 12px;
-        }
-
-        .sidebar-footer {
-          padding: 16px;
-          border-top: 1px solid #F1F5F9;
-        }
-
-        .engine-box {
-          background: #F8FAFC;
-          border: 1px solid #E2E8F0;
-          border-radius: 10px;
-          padding: 12px;
-          margin-bottom: 12px;
-        }
-
-        .engine-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-size: 11px;
-          color: #64748B;
-          margin-bottom: 4px;
-        }
-
-        .engine-status {
-          color: #2E7D32;
-          font-weight: 700;
-          display: flex;
-          align-items: center;
-          gap: 4px;
-        }
-
-        .engine-name {
-          font-size: 12.5px;
-          font-weight: 700;
-          color: #1E293B;
-        }
-
-        .logout-btn {
-          width: 100%;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 9px 12px;
-          background: none;
-          border: none;
-          color: #D32F2F;
-          font-weight: 600;
-          font-size: 13.5px;
-          cursor: pointer;
-          border-radius: 8px;
-        }
-
-        .logout-btn:hover {
-          background: #FFEBEE;
-        }
-
-        /* ================= KHU VỰC NỘI DUNG PHẢI ================= */
-        .admin-main {
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-          min-width: 0;
-        }
-
-        /* TOPBAR */
-        .admin-topbar {
-          height: 64px;
-          background: #FFFFFF;
-          border-bottom: 1px solid #E2E8F0;
-          padding: 0 28px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-        }
-
-        .search-box {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          background: #F1F5F9;
-          border: 1px solid #E2E8F0;
-          padding: 8px 16px;
-          border-radius: 8px;
-          width: 400px;
-        }
-
-        .search-box input {
-          border: none;
-          background: transparent;
-          outline: none;
-          font-size: 13px;
-          width: 100%;
-          color: #1E293B;
-        }
-
-        .topbar-right {
-          display: flex;
-          align-items: center;
-          gap: 16px;
-        }
-
-        .pill-online {
-          background: #EDE7F6;
-          color: #7C4DFF;
-          font-size: 12px;
-          font-weight: 600;
-          padding: 5px 12px;
-          border-radius: 20px;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-        }
-
-        .icon-btn {
-          background: none;
-          border: none;
-          font-size: 18px;
-          cursor: pointer;
-          color: #64748B;
-          position: relative;
-        }
-
-        .admin-user-chip {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          padding-left: 12px;
-          border-left: 1px solid #E2E8F0;
-        }
-
-        .admin-avatar {
-          width: 34px;
-          height: 34px;
-          border-radius: 50%;
-          background: #1976D2;
-          color: #fff;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-weight: 700;
-          font-size: 14px;
-        }
-
-        .admin-info-name {
-          font-size: 13px;
-          font-weight: 700;
-          color: #0F172A;
-        }
-
-        .admin-info-role {
-          font-size: 11px;
-          color: #64748B;
-        }
-
-        /* ================= NỘI DUNG DASHBOARD ================= */
-        .dashboard-container {
-          padding: 24px 28px 60px;
-        }
-
-        .page-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          margin-bottom: 22px;
-        }
-
-        .telemetry-tag {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          font-size: 11px;
-          font-weight: 700;
-          margin-bottom: 6px;
-        }
-
-        .telemetry-badge {
-          background: #E3F2FD;
-          color: #1976D2;
-          padding: 2px 8px;
-          border-radius: 4px;
-        }
-
-        .telemetry-time {
-          color: #2E7D32;
-        }
-
-        .page-title {
-          font-size: 24px;
-          font-weight: 800;
-          color: #0F172A;
-          margin-bottom: 4px;
-        }
-
-        .page-subtitle {
-          font-size: 13px;
-          color: #64748B;
-        }
-
-        .header-actions {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-end;
-          gap: 8px;
-        }
-
-        .action-row {
-          display: flex;
-          gap: 10px;
-        }
-
-        .btn-outline {
-          background: #FFFFFF;
-          border: 1px solid #CBD5E1;
-          padding: 8px 14px;
-          border-radius: 7px;
-          font-size: 12.5px;
-          font-weight: 600;
-          color: #334155;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-        }
-
-        .btn-refresh {
-          background: #E3F2FD;
-          border: 1px solid #BBDEFB;
-          color: #1976D2;
-          padding: 7px 14px;
-          border-radius: 7px;
-          font-size: 12.5px;
-          font-weight: 600;
-          cursor: pointer;
-        }
-
-        .btn-excel {
-          background: #2E7D32;
-          border: none;
-          color: #FFFFFF;
-          padding: 8px 16px;
-          border-radius: 7px;
-          font-size: 12.5px;
-          font-weight: 600;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-        }
-
-        /* 4 THẺ KPI CARDS */
-        .kpi-grid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 18px;
-          margin-bottom: 22px;
-        }
-
-        .kpi-card {
-          background: #FFFFFF;
-          border-radius: 12px;
-          padding: 18px 20px;
-          border: 1px solid #E2E8F0;
-          box-shadow: 0 1px 3px rgba(0,0,0,0.03);
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-        }
-
-        .kpi-card.alert-card {
-          border-color: #FECACA;
-          background: #FFFDFD;
-        }
-
-        .kpi-top {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          margin-bottom: 12px;
-        }
-
-        .kpi-label {
-          font-size: 11.5px;
-          font-weight: 700;
-          color: #64748B;
-          text-transform: uppercase;
-          margin-bottom: 8px;
-        }
-
-        .kpi-value {
-          font-size: 24px;
-          font-weight: 800;
-          color: #0F172A;
-        }
-
-        .kpi-value.blue { color: #1976D2; }
-        .kpi-value.purple { color: #7C4DFF; }
-        .kpi-value.red { color: #D32F2F; }
-
-        .kpi-unit {
-          font-size: 13px;
-          font-weight: 600;
-          color: #64748B;
-          margin-left: 4px;
-        }
-
-        .kpi-icon {
-          width: 38px;
-          height: 38px;
-          border-radius: 10px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 17px;
-        }
-
-        .kpi-footer {
-          font-size: 12px;
-          color: #64748B;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 10px;
-        }
-
-        .trend-up {
-          color: #2E7D32;
-          font-weight: 700;
-        }
-
-        .progress-track {
-          height: 4px;
-          background: #E2E8F0;
-          border-radius: 4px;
-          overflow: hidden;
-        }
-
-        .progress-fill {
-          height: 100%;
-          border-radius: 4px;
-        }
-
-        .alert-pill {
-          background: #FFEBEE;
-          color: #D32F2F;
-          font-size: 11px;
-          font-weight: 600;
-          padding: 4px 10px;
-          border-radius: 6px;
-          margin-bottom: 8px;
-          display: inline-block;
-        }
-
-        .kpi-link {
-          font-size: 12px;
-          font-weight: 600;
-          color: #1976D2;
-          text-decoration: underline;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-        }
-
-        /* KHỐI BIỂU ĐỒ CỘT DOANH THU */
-        .chart-card {
-          background: #FFFFFF;
-          border-radius: 12px;
-          border: 1px solid #E2E8F0;
-          padding: 22px 24px;
-          margin-bottom: 22px;
-        }
-
-        .chart-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          margin-bottom: 24px;
-        }
-
-        .chart-title {
-          font-size: 16px;
-          font-weight: 800;
-          color: #0F172A;
-          margin-bottom: 4px;
-        }
-
-        .chart-desc {
-          font-size: 12.5px;
-          color: #64748B;
-        }
-
-        .chart-legend {
-          display: flex;
-          align-items: center;
-          gap: 18px;
-          font-size: 12px;
-          color: #475569;
-        }
-
-        .legend-item {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-        }
-
-        .total-10m-box {
-          background: #E3F2FD;
-          color: #1976D2;
-          padding: 6px 12px;
-          border-radius: 8px;
-          font-weight: 700;
-          font-size: 12px;
-        }
-
-        .bar-chart-area {
-          height: 230px;
-          display: flex;
-          align-items: flex-end;
-          justify-content: space-between;
-          gap: 16px;
-          padding: 20px 12px 0;
-          border-bottom: 1px solid #E2E8F0;
-          background: repeating-linear-gradient(
-            to bottom,
-            transparent,
-            transparent 44px,
-            #F8FAFC 45px
-          );
-        }
-
-        .bar-col {
-          flex: 1;
-          height: 100%;
-          display: flex;
-          flex-direction: column;
-          justify-content: flex-end;
-          align-items: center;
-        }
-
-        .bar-tooltip {
-          background: #1976D2;
-          color: #FFFFFF;
-          font-size: 11px;
-          font-weight: 700;
-          padding: 3px 8px;
-          border-radius: 4px;
-          margin-bottom: 6px;
-        }
-
-        .bar-pillar {
-          width: 100%;
-          max-width: 64px;
-          border-radius: 6px 6px 0 0;
-          background: #DBEAFE;
-          transition: all 0.2s;
-        }
-
-        .bar-pillar.current {
-          background: #1976D2;
-          box-shadow: 0 4px 12px rgba(25, 118, 210, 0.3);
-        }
-
-        .bar-pillar:hover {
-          opacity: 0.85;
-        }
-
-        .bar-labels {
-          display: flex;
-          justify-content: space-between;
-          gap: 16px;
-          padding: 10px 12px 0;
-        }
-
-        .bar-month-label {
-          flex: 1;
-          text-align: center;
-          font-size: 12px;
-          color: #64748B;
-          font-weight: 500;
-        }
-
-        .bar-month-label.current {
-          color: #0F172A;
-          font-weight: 800;
-        }
-
-        /* HÀNG DƯỚI: 2 CỘT (TOP TRUYỆN & BẢNG KIỂM DUYỆT) */
-        .bottom-grid {
-          display: grid;
-          grid-template-columns: 1fr 1.6fr;
-          gap: 20px;
-        }
-
-        .panel-card {
-          background: #FFFFFF;
-          border-radius: 12px;
-          border: 1px solid #E2E8F0;
-          padding: 20px 22px;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-        }
-
-        .panel-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 16px;
-        }
-
-        .panel-title {
-          font-size: 15.5px;
-          font-weight: 800;
-          color: #0F172A;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-
-        .panel-tag {
-          background: #F1F5F9;
-          color: #475569;
-          font-size: 11px;
-          font-weight: 700;
-          padding: 4px 9px;
-          border-radius: 6px;
-        }
-
-        .panel-tag.purple {
-          background: #EDE7F6;
-          color: #7C4DFF;
-        }
-
-        /* Danh sách Top truyện */
-        .top-story-list {
-          display: flex;
-          flex-direction: column;
-          gap: 14px;
-          margin-bottom: 16px;
-        }
-
-        .story-item {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding-bottom: 12px;
-          border-bottom: 1px solid #F1F5F9;
-        }
-
-        .story-left {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-        }
-
-        .rank-circle {
-          width: 24px;
-          height: 24px;
-          border-radius: 50%;
-          background: #EDE7F6;
-          color: #7C4DFF;
-          font-size: 12px;
-          font-weight: 800;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .story-cover {
-          width: 38px;
-          height: 52px;
-          border-radius: 6px;
-          color: #FFFFFF;
-          font-size: 10px;
-          font-weight: 700;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          text-align: center;
-          padding: 4px;
-          flex-shrink: 0;
-        }
-
-        .story-name {
-          font-size: 13.5px;
-          font-weight: 700;
-          color: #0F172A;
-          margin-bottom: 2px;
-        }
-
-        .story-author {
-          font-size: 12px;
-          color: #64748B;
-          margin-bottom: 4px;
-        }
-
-        .story-revenue {
-          font-size: 12.5px;
-          font-weight: 700;
-          color: #1976D2;
-        }
-
-        .story-coin {
-          color: #64748B;
-          font-weight: 500;
-        }
-
-        .btn-full-width {
-          width: 100%;
-          padding: 10px;
-          background: #F8FAFC;
-          border: 1px solid #E2E8F0;
-          border-radius: 8px;
-          color: #1976D2;
-          font-size: 12.5px;
-          font-weight: 700;
-          cursor: pointer;
-        }
-
-        /* Bảng kiểm duyệt AI gần đây */
-        .mod-table {
-          width: 100%;
-          border-collapse: collapse;
-          margin-bottom: 16px;
-        }
-
-        .mod-table th {
-          text-align: left;
-          font-size: 11.5px;
-          font-weight: 700;
-          color: #64748B;
-          padding: 10px 8px;
-          border-bottom: 1px solid #E2E8F0;
-          background: #F8FAFC;
-        }
-
-        .mod-table td {
-          padding: 12px 8px;
-          border-bottom: 1px solid #F1F5F9;
-          font-size: 13px;
-          vertical-align: middle;
-        }
-
-        .mod-story-title {
-          font-weight: 700;
-          color: #0F172A;
-          margin-bottom: 2px;
-        }
-
-        .mod-chapter-sub {
-          font-size: 11.5px;
-          color: #64748B;
-        }
-
-        .score-badge {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          font-weight: 700;
-          font-size: 12.5px;
-        }
-
-        .badge-pill {
-          padding: 3px 8px;
-          border-radius: 6px;
-          font-size: 11px;
-          font-weight: 700;
-          display: inline-block;
-        }
-
-        .badge-pill.danger {
-          background: #FFEBEE;
-          color: #D32F2F;
-        }
-
-        .badge-pill.success {
-          background: #E8F5E9;
-          color: #2E7D32;
-        }
-
-        .badge-pill.warning {
-          background: #FFF3E0;
-          color: #ED6C02;
-        }
-
-        .mod-footer {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding-top: 8px;
-        }
-
-        .mod-count-text {
-          font-size: 12px;
-          color: #64748B;
-        }
-
-        .btn-purple {
-          background: #7C4DFF;
-          color: #FFFFFF;
-          border: none;
-          padding: 9px 16px;
-          border-radius: 8px;
-          font-size: 12.5px;
-          font-weight: 700;
-          cursor: pointer;
-        }
-      `}</style>
-
-      {/* ================= 1. SIDEBAR BÊN TRÁI ================= */}
-      <aside className="admin-sidebar">
+    <div className="space-y-6">
+      {/* Top Header Row */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          {/* Logo thương hiệu */}
-          <div className="sidebar-brand">
-            <div className="brand-logo">IV</div>
-            <div>
-              <div className="brand-title">INKVERSE-AI</div>
-              <div className="brand-sub">ADMIN PORTAL</div>
-            </div>
+          <div className="flex items-center gap-2 text-xs mb-1.5">
+            <span className="px-2 py-0.5 rounded-md bg-blue-50 text-[#1976D2] font-semibold border border-blue-200/70">
+              TELEMETRY V2.4
+            </span>
+            <span className="text-slate-400">•</span>
+            <span className="flex items-center gap-1.5 text-slate-500">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#2E7D32]"></span>
+              Đồng bộ thời gian thực: 14:32:09
+            </span>
           </div>
-
-          {/* Danh sách Menu điều hướng */}
-          <div className="sidebar-menu">
-            <div className="menu-group-label">Tổng quan</div>
-            <div
-              className="menu-item active"
-              onClick={() => onNavigate && onNavigate('dashboard')}
-            >
-              <div className="menu-item-left">
-                <span>📊</span>
-                <span>Dashboard & Thống kê</span>
-              </div>
-            </div>
-            <div className="menu-item">
-              <div className="menu-item-left">
-                <span>📈</span>
-                <span>Phân tích AI Insights</span>
-              </div>
-            </div>
-
-            <div className="menu-group-label">Kiểm duyệt & Nội dung</div>
-            <div className="menu-item">
-              <div className="menu-item-left">
-                <span>🛡️</span>
-                <span>Kiểm duyệt AI</span>
-              </div>
-              <span className="menu-badge-danger">5 chờ duyệt</span>
-            </div>
-            <div className="menu-item">
-              <div className="menu-item-left">
-                <span>📚</span>
-                <span>Quản lý Truyện & Chương</span>
-              </div>
-            </div>
-            <div className="menu-item">
-              <div className="menu-item-left">
-                <span>🗂️</span>
-                <span>Quản lý Thể loại</span>
-              </div>
-            </div>
-
-            <div className="menu-group-label">Người dùng & Tài chính</div>
-            <div
-              className="menu-item"
-              onClick={() => onNavigate && onNavigate('readers')}
-            >
-              <div className="menu-item-left">
-                <span>👥</span>
-                <span>Quản lý Độc giả (Reader)</span>
-              </div>
-            </div>
-            <div
-              className="menu-item"
-              onClick={() => onNavigate && onNavigate('writers')}
-            >
-              <div className="menu-item-left">
-                <span>✍️</span>
-                <span>Quản lý Tác giả (Writer)</span>
-              </div>
-            </div>
-            <div className="menu-item">
-              <div className="menu-item-left">
-                <span>🔑</span>
-                <span>Phân quyền</span>
-              </div>
-            </div>
-            <div className="menu-item">
-              <div className="menu-item-left">
-                <span>💳</span>
-                <span>Giao dịch Rút tiền</span>
-              </div>
-            </div>
-            <div className="menu-item">
-              <div className="menu-item-left">
-                <span>⚖️</span>
-                <span>Tỷ lệ Chia sẻ</span>
-              </div>
-            </div>
-          </div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            Dashboard Tổng quan Hệ thống
+          </h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Theo dõi số liệu vận hành thời gian thực, doanh thu và cảnh báo AI
+          </p>
         </div>
 
-        {/* Chân Sidebar */}
-        <div className="sidebar-footer">
-          <div className="engine-box">
-            <div className="engine-header">
-              <span>AI Engine Core</span>
-              <span className="engine-status">● Active</span>
-            </div>
-            <div className="engine-name">🤖 Sentinel-AI v2.4</div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative">
+            <select
+              value={selectedPeriod}
+              onChange={(e) => setSelectedPeriod(e.target.value)}
+              className="appearance-none bg-white border border-slate-200 rounded-xl pl-3.5 pr-9 py-2 text-xs font-medium text-slate-700 shadow-xs focus:outline-none focus:border-[#1976D2] cursor-pointer"
+            >
+              <option>Tháng này (Tháng 10/2024)</option>
+              <option>Tháng trước (Tháng 09/2024)</option>
+              <option>Quý 3 / 2024</option>
+            </select>
+            <svg
+              className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
           </div>
-          <button className="logout-btn">
-            <span>↪</span>
-            <span>Đăng xuất</span>
+
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2E7D32] hover:bg-emerald-800 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Xuất Excel
+          </button>
+
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1976D2] border border-blue-200/80 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Làm mới dữ liệu
           </button>
         </div>
-      </aside>
+      </div>
 
-      {/* ================= 2. KHU VỰC CHÍNH BÊN PHẢI ================= */}
-      <div className="admin-main">
-        {/* Thanh Topbar trên cùng */}
-        <header className="admin-topbar">
-          <div className="search-box">
-            <span>🔍</span>
-            <input
-              type="text"
-              placeholder="Tìm kiếm tác phẩm, tác giả, tác vụ kiểm duyệt..."
-              readOnly
-            />
-          </div>
-
-          <div className="topbar-right">
-            <div className="pill-online">
-              <span>⚡</span>
-              <span>Engine Online</span>
-            </div>
-            <button className="icon-btn" title="Thông báo">🔔</button>
-            <button className="icon-btn" title="Chế độ sáng/tối">☀️</button>
-            <div className="admin-user-chip">
-              <div className="admin-avatar">A</div>
-              <div>
-                <div className="admin-info-name">Admin User</div>
-                <div className="admin-info-role">Super Admin</div>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        {/* Nội dung chính của trang Dashboard */}
-        <main className="dashboard-container">
-          {/* Tiêu đề & Nút chức năng */}
-          <div className="page-header">
+      {/* 4 KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* Card 1 */}
+        <div className="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-xs flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="telemetry-tag">
-                <span className="telemetry-badge">TELEMETRY V2.4</span>
-                <span className="telemetry-time">● Đồng bộ thời gian thực: 14:32:05</span>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Tổng User Mới
+              </p>
+              <div className="mt-2 flex items-baseline gap-1.5">
+                <span className="text-2xl font-bold text-slate-900">14,820</span>
+                <span className="text-xs font-medium text-slate-500">người</span>
               </div>
-              <h1 className="page-title">Dashboard Tổng quan Hệ thống</h1>
-              <p className="page-subtitle">
-                Theo dõi số liệu vận hành thời gian thực, doanh thu và cảnh báo kiểm duyệt
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#1976D2] flex items-center justify-center shrink-0">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+              </svg>
+            </div>
+          </div>
+          <div className="mt-4">
+            <div className="flex items-center gap-1.5 text-xs mb-2.5">
+              <span className="font-semibold text-[#2E7D32]">↗ +12.5%</span>
+              <span className="text-slate-400">so với tháng trước</span>
+            </div>
+            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-full w-3/4 bg-[#1976D2] rounded-full"></div>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2 */}
+        <div className="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-xs flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Tổng Doanh Thu (VNĐ)
+              </p>
+              <div className="mt-2 flex items-baseline gap-1">
+                <span className="text-2xl font-bold text-[#1976D2]">385,450,000</span>
+                <span className="text-xs font-semibold text-[#1976D2]">đ</span>
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#1976D2] flex items-center justify-center shrink-0">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+              </svg>
+            </div>
+          </div>
+          <div className="mt-4">
+            <div className="flex items-center gap-1.5 text-xs mb-2.5">
+              <span className="font-semibold text-[#2E7D32]">↑ +18.2%</span>
+              <span className="text-slate-400">đạt 109% chỉ tiêu</span>
+            </div>
+            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-full w-5/6 bg-[#1976D2] rounded-full"></div>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 3 */}
+        <div className="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-xs flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Tổng Số Xu Lưu Hành
+              </p>
+              <div className="mt-2 flex items-baseline gap-1.5">
+                <span className="text-2xl font-bold text-[#7C4DFF]">3,854,500</span>
+                <span className="text-xs font-semibold text-[#7C4DFF]">Xu</span>
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-violet-50 text-[#7C4DFF] flex items-center justify-center shrink-0">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+          </div>
+          <div className="mt-4">
+            <div className="flex items-center justify-between text-[11px] text-slate-500 mb-2.5">
+              <span>Tỷ lệ: 1 Xu = 100 đ</span>
+              <span className="font-medium text-slate-600">Khả dụng: 94%</span>
+            </div>
+            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-full w-[94%] bg-[#7C4DFF] rounded-full"></div>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 4 */}
+        <div className="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-xs flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Truyện & Chương Chờ Duyệt
+              </p>
+              <div className="mt-2 flex items-baseline gap-1.5">
+                <span className="text-2xl font-bold text-rose-600">18</span>
+                <span className="text-xs font-medium text-slate-500">nội dung</span>
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+          </div>
+          <div className="mt-3 space-y-2">
+            <div className="px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200/70 text-[11px] font-medium text-rose-600 truncate">
+              ⚠ 5 cảnh báo vi phạm AI nghiêm trọng
+            </div>
+            <a
+              href="/admin/ai-moderation"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7C4DFF] hover:underline"
+            >
+              Chuyển sang kiểm duyệt (UI07) →
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Revenue Bar Chart */}
+      <div className="bg-white rounded-2xl border border-slate-200/70 p-6 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div className="flex items-start gap-2.5">
+            <div className="p-2 rounded-xl bg-blue-50 text-[#1976D2] mt-0.5">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Biểu đồ cột so sánh Doanh thu Nạp tiền theo từng tháng (Năm 2024)
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Dữ liệu tài chính hợp nhất từ cổng thanh toán Momo, VNPay & Chuyển khoản ngân hàng
               </p>
             </div>
-
-            <div className="header-actions">
-              <div className="action-row">
-                <button className="btn-outline">📅 Tháng này (Tháng 10/2026) ▾</button>
-                <button className="btn-excel">📥 Xuất Excel</button>
-              </div>
-              <button className="btn-refresh">🔄 Làm mới dữ liệu</button>
-            </div>
           </div>
 
-          {/* Hàng 4 Thẻ Thống Kê (KPI Cards) */}
-          <div className="kpi-grid">
-            {/* Card 1: Tổng User mới */}
-            <div className="kpi-card">
-              <div className="kpi-top">
-                <div>
-                  <div className="kpi-label">Tổng User mới</div>
-                  <div>
-                    <span className="kpi-value">14,820</span>
-                    <span className="kpi-unit">người</span>
-                  </div>
-                </div>
-                <div className="kpi-icon" style={{ background: '#E3F2FD', color: '#1976D2' }}>
-                  👤+
-                </div>
-              </div>
-              <div>
-                <div className="kpi-footer">
-                  <span className="trend-up">↗ +12.5%</span>
-                  <span>so với tháng trước</span>
-                </div>
-                <div className="progress-track">
-                  <div className="progress-fill" style={{ width: '72%', background: '#0F172A' }} />
-                </div>
-              </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <div className="flex items-center gap-1.5 text-slate-600">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#1976D2]"></span>
+              <span>Doanh thu thực thu</span>
             </div>
-
-            {/* Card 2: Tổng Doanh Thu (VNĐ) */}
-            <div className="kpi-card">
-              <div className="kpi-top">
-                <div>
-                  <div className="kpi-label">Tổng Doanh thu (VNĐ)</div>
-                  <div>
-                    <span className="kpi-value blue">385,450,000</span>
-                    <span className="kpi-unit">đ</span>
-                  </div>
-                </div>
-                <div className="kpi-icon" style={{ background: '#E3F2FD', color: '#1976D2' }}>
-                  💵
-                </div>
-              </div>
-              <div>
-                <div className="kpi-footer">
-                  <span className="trend-up">↑ +18.2%</span>
-                  <span>đạt 105% chỉ tiêu</span>
-                </div>
-                <div className="progress-track">
-                  <div className="progress-fill" style={{ width: '88%', background: '#1976D2' }} />
-                </div>
-              </div>
+            <div className="flex items-center gap-1.5 text-slate-600">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#7C4DFF]"></span>
+              <span>Chỉ tiêu đề ra (KPI)</span>
             </div>
-
-            {/* Card 3: Tổng số Xu lưu hành */}
-            <div className="kpi-card">
-              <div className="kpi-top">
-                <div>
-                  <div className="kpi-label">Tổng số Xu lưu hành</div>
-                  <div>
-                    <span className="kpi-value purple">3,854,500</span>
-                    <span className="kpi-unit">Xu</span>
-                  </div>
-                </div>
-                <div className="kpi-icon" style={{ background: '#EDE7F6', color: '#7C4DFF' }}>
-                  🪙
-                </div>
-              </div>
-              <div>
-                <div className="kpi-footer">
-                  <span>Tỷ lệ: 1 Xu = 100 đ</span>
-                  <span>Khả dụng: 84%</span>
-                </div>
-                <div className="progress-track">
-                  <div className="progress-fill" style={{ width: '84%', background: '#7C4DFF' }} />
-                </div>
-              </div>
-            </div>
-
-            {/* Card 4: Truyện & Chương chờ duyệt */}
-            <div className="kpi-card alert-card">
-              <div className="kpi-top">
-                <div>
-                  <div className="kpi-label">Truyện & Chương chờ duyệt</div>
-                  <div>
-                    <span className="kpi-value red">18</span>
-                    <span className="kpi-unit">nội dung</span>
-                  </div>
-                </div>
-                <div className="kpi-icon" style={{ background: '#FFEBEE', color: '#D32F2F' }}>
-                  🛡️
-                </div>
-              </div>
-              <div>
-                <div className="alert-pill">⚠️ 5 cảnh báo vi phạm AI...</div>
-                <div className="kpi-link">
-                  <span>Chuyển sang kiểm duyệt (UI07)</span>
-                  <span>→</span>
-                </div>
-              </div>
+            <div className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200/70 text-[#1976D2] font-semibold">
+              Tổng 10 tháng: 3,194,300,000 đ
             </div>
           </div>
+        </div>
 
-          {/* Khối Biểu đồ cột so sánh Doanh thu Nạp tiền */}
-          <div className="chart-card">
-            <div className="chart-header">
-              <div>
-                <div className="chart-title">
-                  📊 Biểu đồ cột so sánh Doanh thu Nạp tiền theo từng tháng (Năm 2026)
-                </div>
-                <div className="chart-desc">
-                  Dữ liệu tài chính hợp nhất từ cổng thanh toán Momo, VNPay & Chuyển khoản ngân hàng
-                </div>
-              </div>
+        {/* Bars */}
+        <div className="relative h-64 flex items-end justify-between gap-2 sm:gap-4 pt-8 pb-2 border-b border-slate-100">
+          {monthlyRevenue.map((item, idx) => {
+            const heightPercent = Math.round((item.value / maxRevenue) * 100)
+            const isHighlighted = item.isCurrent || hoveredMonth === idx
+            return (
+              <div
+                key={item.month}
+                onMouseEnter={() => setHoveredMonth(idx)}
+                onMouseLeave={() => setHoveredMonth(null)}
+                className="flex-1 flex flex-col items-center h-full justify-end group relative cursor-pointer"
+              >
+                {/* Tooltip */}
+                {(item.isCurrent || hoveredMonth === idx) && (
+                  <div className="mb-2 px-2 py-0.5 rounded-md bg-[#1976D2] text-white text-[11px] font-semibold shadow-sm whitespace-nowrap">
+                    {item.label}
+                  </div>
+                )}
 
-              <div className="chart-legend">
-                <div className="legend-item">
-                  <span
-                    style={{
-                      width: '10px',
-                      height: '10px',
-                      background: '#1976D2',
-                      display: 'inline-block',
-                      borderRadius: '2px',
-                    }}
-                  />
-                  <span>Doanh thu thực thu</span>
-                </div>
-                <div className="legend-item">
-                  <span
-                    style={{
-                      width: '10px',
-                      height: '4px',
-                      background: '#7C4DFF',
-                      display: 'inline-block',
-                      borderRadius: '2px',
-                    }}
-                  />
-                  <span>Chỉ tiêu đề ra (KPI)</span>
-                </div>
-                <div className="total-10m-box">
-                  Tổng 10 tháng: 2,184,300,000 đ
-                </div>
-              </div>
-            </div>
-
-            {/* Khu vực vẽ các cột */}
-            <div className="bar-chart-area">
-              {revenueByMonth.map((item, idx) => (
-                <div className="bar-col" key={idx}>
-                  {item.current && <div className="bar-tooltip">{item.value}</div>}
-                  <div
-                    className={`bar-pillar ${item.current ? 'current' : ''}`}
-                    style={{ height: item.height }}
-                    title={`${item.month}: ${item.value}`}
-                  />
-                </div>
-              ))}
-            </div>
-
-            {/* Nhãn tháng T1 -> T10 */}
-            <div className="bar-labels">
-              {revenueByMonth.map((item, idx) => (
                 <div
-                  key={idx}
-                  className={`bar-month-label ${item.current ? 'current' : ''}`}
+                  style={{ height: `${heightPercent}%` }}
+                  className={`w-full max-w-[64px] rounded-t-xl transition-all duration-200 ${
+                    isHighlighted
+                      ? 'bg-[#1976D2] shadow-md shadow-blue-500/20'
+                      : 'bg-blue-100/80 hover:bg-blue-200'
+                  }`}
+                ></div>
+              </div>
+            )
+          })}
+        </div>
+
+        {/* X Axis Labels */}
+        <div className="flex justify-between gap-2 sm:gap-4 pt-3">
+          {monthlyRevenue.map((item) => (
+            <div
+              key={item.month}
+              className={`flex-1 text-center text-xs ${
+                item.isCurrent ? 'font-bold text-[#1976D2]' : 'text-slate-500'
+              }`}
+            >
+              {item.month}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Bottom 2 Panels */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left: Top Stories */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/70 p-6 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 rounded-lg bg-violet-50 text-[#7C4DFF]">
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                  </svg>
+                </span>
+                <h2 className="text-base font-bold text-slate-900">
+                  Top Truyện Doanh Thu Cao Nhất
+                </h2>
+              </div>
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-semibold">
+                T10/2024
+              </span>
+            </div>
+
+            <div className="space-y-4">
+              {topStories.map((story) => (
+                <div
+                  key={story.rank}
+                  className="flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors"
                 >
-                  {item.month}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                        story.rank === 1
+                          ? 'bg-violet-100 text-[#7C4DFF]'
+                          : 'bg-blue-50 text-[#1976D2]'
+                      }`}
+                    >
+                      {story.rank}
+                    </span>
+                    <div
+                      className={`w-10 h-12 rounded-lg bg-gradient-to-br ${story.coverBg} shrink-0 shadow-xs`}
+                    ></div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-800 truncate">{story.title}</p>
+                      <p className="text-xs text-slate-400 truncate">Tác giả: {story.author}</p>
+                      <div className="flex items-center gap-2 mt-0.5 text-xs">
+                        <span className="font-bold text-[#1976D2]">{story.revenueVnd}</span>
+                        <span className="text-slate-300">•</span>
+                        <span className="font-medium text-amber-600">{story.revenueXu}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`text-sm font-bold shrink-0 ${
+                      story.trend === 'up' ? 'text-[#2E7D32]' : 'text-slate-400'
+                    }`}
+                  >
+                    {story.trend === 'up' ? '↗' : '—'}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Hàng dưới: Top Truyện Doanh Thu Cao Nhất & Hoạt động Kiểm duyệt gần đây */}
-          <div className="bottom-grid">
-            {/* Cột trái: Top Truyện Doanh Thu Cao Nhất */}
-            <div className="panel-card">
-              <div>
-                <div className="panel-header">
-                  <div className="panel-title">
-                    <span>🏆</span>
-                    <span>Top Truyện Doanh Thu Cao Nhất</span>
-                  </div>
-                  <span className="panel-tag">T10/2026</span>
-                </div>
+          <button
+            type="button"
+            className="mt-6 w-full py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-xs font-semibold text-slate-600 transition-colors cursor-pointer"
+          >
+            Xem bảng xếp hạng đầy đủ &gt;
+          </button>
+        </div>
 
-                <div className="top-story-list">
-                  {topStories.map((story) => (
-                    <div className="story-item" key={story.rank}>
-                      <div className="story-left">
-                        <div className="rank-circle">{story.rank}</div>
-                        <div
-                          className="story-cover"
-                          style={{ background: story.color }}
-                        >
-                          BÌA
-                        </div>
-                        <div>
-                          <div className="story-name">{story.title}</div>
-                          <div className="story-author">Tác giả: {story.author}</div>
-                          <div className="story-revenue">
-                            {story.revenueVnd}{' '}
-                            <span className="story-coin">• {story.revenueCoin}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <span style={{ color: '#2E7D32', fontWeight: 700 }}>
-                        {story.trend === 'up' ? '↗' : '—'}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+        {/* Right: AI Moderation Activity */}
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/70 p-6 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 rounded-lg bg-violet-50 text-[#7C4DFF]">
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                </span>
+                <h2 className="text-base font-bold text-slate-900">
+                  Hoạt động AI Kiểm duyệt gần đây
+                </h2>
               </div>
-
-              <button className="btn-full-width">Xem bảng xếp hạng đầy đủ ›</button>
+              <span className="px-2.5 py-1 rounded-full bg-violet-50 text-[#7C4DFF] border border-violet-200/70 text-[11px] font-semibold">
+                ⚡ Mô hình: Sentinel-AI v2.4
+              </span>
             </div>
 
-            {/* Cột phải: Hoạt động AI Kiểm duyệt gần đây */}
-            <div className="panel-card">
-              <div>
-                <div className="panel-header">
-                  <div className="panel-title">
-                    <span>🤖</span>
-                    <span>Hoạt động AI Kiểm duyệt gần đây</span>
-                  </div>
-                  <span className="panel-tag purple">⚡ Mô hình: Sentinel-AI v2.4</span>
-                </div>
-
-                <table className="mod-table">
-                  <thead>
-                    <tr>
-                      <th>Bộ truyện & Chương</th>
-                      <th>Tác giả</th>
-                      <th>Điểm tin cậy AI</th>
-                      <th>Trạng thái xử lý</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recentModerations.map((mod, index) => (
-                      <tr key={index}>
-                        <td>
-                          <div className="mod-story-title">{mod.storyTitle}</div>
-                          <div className="mod-chapter-sub">{mod.chapterInfo}</div>
-                        </td>
-                        <td style={{ fontWeight: 500, color: '#334155' }}>{mod.author}</td>
-                        <td>
-                          <div className="score-badge">
-                            <span
-                              style={{
-                                color:
-                                  mod.aiType === 'danger'
-                                    ? '#D32F2F'
-                                    : mod.aiType === 'success'
-                                    ? '#2E7D32'
-                                    : '#ED6C02',
-                              }}
-                            >
-                              {mod.aiScore}
-                            </span>
-                            <span className={`badge-pill ${mod.aiType}`}>
-                              {mod.aiLabel}
-                            </span>
-                          </div>
-                        </td>
-                        <td>
-                          <span className={`badge-pill ${mod.statusType}`}>
-                            {mod.statusText}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                    <th className="pb-3 pr-3">Bộ truyện & Chương</th>
+                    <th className="pb-3 px-3">Tác giả</th>
+                    <th className="pb-3 px-3">Điểm tin cậy AI</th>
+                    <th className="pb-3 pl-3 text-right">Trạng thái xử lý</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {aiActivities.map((item) => (
+                    <tr key={item.story} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="py-3.5 pr-3">
+                        <div className="font-semibold text-slate-800">{item.story}</div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">{item.chapterInfo}</div>
+                      </td>
+                      <td className="py-3.5 px-3 text-slate-600 whitespace-nowrap">{item.author}</td>
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-slate-800">{item.score}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold ${item.scoreStyle}`}
+                          >
+                            {item.scoreTag}
                           </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="mod-footer">
-                <span className="mod-count-text">
-                  Hiển thị 4 trong tổng số 18 tác vụ xếp hàng
-                </span>
-                <button className="btn-purple">Xem tất cả cảnh báo AI (18) →</button>
-              </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 pl-3 text-right whitespace-nowrap">
+                        <span
+                          className={`inline-block px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${item.statusStyle}`}
+                        >
+                          {item.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
-        </main>
+
+          <div className="mt-6 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-slate-400">
+              Hiển thị 4 trong tổng số 18 tác vụ xếp hạng
+            </span>
+            <button
+              type="button"
+              className="px-4 py-2 rounded-xl bg-[#7C4DFF] hover:bg-violet-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+            >
+              Xem tất cả cảnh báo AI (18) →
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   )
 }
+
+export default Dashboard
